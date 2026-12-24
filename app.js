@@ -420,12 +420,15 @@ async function refreshSalam() {
   if (!p || R !== 'user') return;
   SS.setItem('n', p.NamaLengkap || p.Nama || '');
   setHdr(p.NamaLengkap || p.Nama || 'Pengguna');
+  return p;
 }
 async function start(nama) {
   if (R !== PAGE) { logout(true); return; }
   setHdr(nama || (R === 'admin' ? 'Administrator' : 'Pengguna'));
-  if (R === 'user') refreshSalam();
+  const profil = R === 'user' ? refreshSalam() : null;
   try { await loadPub(); } catch (e) { toast(e.message, 1); return logout(true); }
+  const p = await profil;
+  if (p && !(p.NamaLengkap && p.Kontingen && p.Alamat && p.WA)) { toast('Silakan lengkapi profil Anda terlebih dahulu'); return go('profil'); }
   go(R === 'admin' ? 'event' : 'info');
 }
 function bukaProfil() { const m = document.querySelector('.akunm'); if (m) m.open = false; go(R === 'admin' ? 'akun' : 'profil'); }
@@ -1456,7 +1459,12 @@ const V = {
   },
   async admin_users() {
     const u = await run('listUsers') || [];
-    $('c').innerHTML = `<div class="card"><h3>Persetujuan Akun User</h3>${tbl([['Nama', 'Nama'], ['Email', 'Email'], ['WA', 'WA'], ['Kontingen', 'Kontingen'], ['Status', 'Status']], u,
+    u.forEach(x => x.Nama = x.Nama || x.NamaLengkap || '(belum dilengkapi)');
+    $('c').innerHTML = `<div class="card"><h3>Buat Akun User</h3><p><i>Cukup isi email dan password awal. Data lain dilengkapi user setelah login.</i></p>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><div style="flex:1 1 240px"><label>Email</label><input id="ue" type="email" autocomplete="off"></div>
+    <div style="flex:1 1 200px"><label>Password Awal (min. 6)</label><input id="up" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <button style="margin-bottom:10px" onclick="buatUser()">+ Buat Akun</button></div></div>
+    <div class="card"><h3>Persetujuan Akun User</h3>${tbl([['Nama', 'Nama'], ['Email', 'Email'], ['WA', 'WA'], ['Kontingen', 'Kontingen'], ['Status', 'Status']], u,
       r => `<button class="s g" onclick="setSt('${r.ID}','Aktif')">Setujui</button> <button class="s" onclick="setSt('${r.ID}','Ditolak')">Tolak</button> <button class="s" style="background:#b71c1c" onclick="hapusUser('${r.ID}')">Hapus</button>`)}</div>`;
   },
   async admin_juara() {
@@ -1584,7 +1592,10 @@ const V = {
     <label>Alamat</label><textarea id="pa" rows="2">${esc(p.Alamat)}</textarea>
     <label>No. HP/WA</label><input id="pwa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(p.WA)}" placeholder="mis. 081234567890">
     <button onclick="run('saveProfile',{namaLengkap:v('pn'),kontingen:v('pk'),alamat:v('pa'),wa:v('pwa')},'Profil disimpan',async()=>{await refreshSalam();go('profil')})">Simpan</button></div>
-    ${emailCard(p.Email || '').replace('<div class="card">', '<div class="card" style="flex:0 1 440px;min-width:280px;margin:0">')}</div>`;
+    ${emailCard(p.Email || '').replace('<div class="card">', '<div class="card" style="flex:0 1 440px;min-width:280px;margin:0">')}</div>
+    <div class="card" style="max-width:520px;margin-top:16px"><h3>Ganti Password</h3><label>Password Saat Ini</label><input id="cp0" type="password" autocomplete="current-password">
+    <label>Password Baru (min. 6)</label><input id="cp1" type="password" autocomplete="new-password"><label>Ulangi Password Baru</label><input id="cp2" type="password" autocomplete="new-password">
+    <button onclick="gantiPassword()">Ganti Password</button></div>`;
     fitEdit();
   },
   async user_atlet() {
@@ -1685,6 +1696,13 @@ async function hapusAtletTerpilih() {
   if (!r) return;
   toast(r.dihapus + ' atlet dihapus' + (r.dilewati ? ', ' + r.dilewati + ' dilewati karena sudah terdaftar di event (hapus dulu pendaftarannya)' : ''), r.dihapus ? 0 : 1);
   go('atlet');
+}
+async function buatUser() {
+  await run('addUser', { email: v('ue'), password: v('up') }, 'Akun dibuat', () => go('users'));
+}
+async function gantiPassword() {
+  if (v('cp1') !== v('cp2')) return toast('Password baru tidak sama', 1);
+  await run('changePassword', { lama: v('cp0'), baru: v('cp1') }, 'Password diganti', () => go('profil'));
 }
 async function setSt(id, status) { const r = await run('setUserStatus', { id, status }); if (typeof r === 'string') toast(r); go('users'); }
 
