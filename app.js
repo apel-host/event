@@ -299,7 +299,7 @@ async function showPengumuman() {
 }
 /* ---------- Tutorial Manajer/Official ---------- */
 /* Gambar tutorial disimpan di GitHub; halaman Apps Script mengambilnya dari alamat yang sama. */
-const TUT_URL = typeof API_URL === 'undefined' ? 'https://inkaitojan-creator.github.io/appledesk/' : '';
+const TUT_URL = typeof API_URL === 'undefined' ? 'https://apel-host.github.io/event/' : '';
 const TUTORIAL = [
   ['Buat akun', ['Tekan <b>LOGIN</b>, lalu <b>Daftar</b>.', 'Isi Nama User, Email, No. WA, dan Password (min. 6 karakter). Tekan <b>Daftar</b>.', 'Tunggu akun <b>disetujui admin</b>.', 'Jika akun dibuatkan admin, langsung ke langkah 2.']],
   ['Login', ['Tekan <b>LOGIN</b>, isi Email dan Password, lalu <b>Masuk</b>.', 'Lupa password? Tekan <b>Lupa password?</b> dan ikuti kode yang dikirim ke email.']],
