@@ -211,7 +211,7 @@ const keMenu = () => go(R === 'admin' ? 'event' : 'info');
 function pubShell(aktif, isi) {
   clearInterval(HMT);
   document.body.classList.add('publik');
-  const menu = [['home', '🏠 Home', 'showHome()'], ['info', '📢 Pengumuman', 'showPengumuman()'], ['stat', '📊 Statistik', 'showPublic()'], ['about', 'ℹ️ Tentang', 'showTentang()']];
+  const menu = [['home', '🏠 Home', 'showHome()'], ['info', '📢 Pengumuman', 'showPengumuman()'], ['stat', '📊 Statistik', 'showPublic()'], ['tutor', '📘 Tutorial', 'showTutorial()'], ['about', 'ℹ️ Tentang', 'showTentang()']];
   if (T) menu.unshift(['menu', '👤 Menu Saya', 'keMenu()']);
   const link = [['Pendaftaran Peserta Karate', 'showAuth()'], ['Daftar Akun Manajer / Official', 'showReg()'], ['Statistik Event', 'showPublic()']];
   const sos = [['Facebook', KONTAK.facebook], ['YouTube', KONTAK.youtube], ['Instagram', KONTAK.instagram]].filter(x => urlAman(x[1]));
@@ -296,6 +296,26 @@ async function showEvent(id) {
 async function showPengumuman() {
   if (!await ambilHome()) return;
   pubShell('info', `<h3 class="pjudul">PENGUMUMAN</h3>${HM.pengumuman.length ? HM.pengumuman.slice().reverse().map(x => `<div class="card"><h4 style="margin-top:0">${esc(x.Judul)}</h4><p style="white-space:pre-wrap">${esc(x.Deskripsi)}</p><small>${[x.Tempat && '📍 ' + esc(x.Tempat), x.Tanggal && '📅 ' + tglPanjang(x.Tanggal), x.Waktu && '🕒 ' + esc(x.Waktu)].filter(Boolean).join(' · ')}</small></div>`).join('') : '<div class="card"><i>Belum ada pengumuman.</i></div>'}`);
+}
+/* ---------- Tutorial Manajer/Official ---------- */
+/* Gambar tutorial disimpan di GitHub; halaman Apps Script mengambilnya dari alamat yang sama. */
+const TUT_URL = typeof API_URL === 'undefined' ? 'https://inkaitojan-creator.github.io/appledesk/' : '';
+const TUTORIAL = [
+  ['Buat akun', ['Tekan <b>LOGIN</b>, lalu <b>Daftar</b>.', 'Isi Nama User, Email, No. WA, dan Password (min. 6 karakter). Tekan <b>Daftar</b>.', 'Tunggu akun <b>disetujui admin</b>.', 'Jika akun dibuatkan admin, langsung ke langkah 2.']],
+  ['Login', ['Tekan <b>LOGIN</b>, isi Email dan Password, lalu <b>Masuk</b>.', 'Lupa password? Tekan <b>Lupa password?</b> dan ikuti kode yang dikirim ke email.']],
+  ['Lengkapi profil', ['Tekan nama Anda (kanan atas) → <b>Profil</b>.', 'Isi <b>Nama Lengkap, Nama Kontingen, Alamat, No. WA</b>, lalu <b>Simpan</b>.', 'Password awal dari admin sebaiknya segera diganti di <b>Ganti Password</b>.']],
+  ['Input atlet', ['Buka menu <b>Daftar Nama Atlet</b> → <b>+ Tambah Atlet</b>.', 'Isi Nama, Tempat dan Tanggal Lahir, Jenis Kelamin, Perguruan. Tekan <b>Simpan</b>.', 'Banyak atlet: <b>Unduh Template Excel</b>, isi, lalu unggah di <b>Import Atlet dari Excel</b>.']],
+  ['Pilih event', ['Buka menu <b>Info Kejuaraan</b>.', 'Periksa tanggal, lokasi, biaya, dan <b>batas akhir pendaftaran</b>.', 'Tekan <b>Ajukan Akses</b>.']],
+  ['Bayar biaya kontingen', ['Transfer sesuai nominal ke rekening yang <b>tampil di aplikasi</b>.', 'Unggah bukti (PNG, JPEG, atau PDF), lalu <b>Kirim Pengajuan</b>.', 'Tunggu admin menyetujui. Event tanpa biaya kontingen tidak perlu bukti.']],
+  ['Daftarkan peserta', ['Setelah disetujui, tekan <b>Buka Event / Peserta Saya</b>.', 'Pilih <b>Nama Atlet</b>, isi <b>Tinggi</b> dan <b>Berat</b> badan.', 'Centang kelas yang muncul, lalu <b>Simpan Peserta</b>.', 'Kelas Open: maksimal 1 Kumite, 1 Kata, dan 1 Beregu per atlet.']],
+  ['Periksa dan cetak', ['Cek nama, kelas, dan <b>total biaya</b> pada daftar peserta.', 'Salah data? Tekan <b>Edit</b> atau <b>Hapus</b>.', 'Tekan <b>PDF</b> untuk menyimpan daftar peserta.']]
+];
+function showTutorial() {
+  if (!T) setHdr();
+  pubShell('tutor', `<h3 class="pjudul">TUTORIAL MANAJER / OFFICIAL</h3><p>Dari membuat akun sampai mendaftarkan atlet ke event. Gambar memakai data contoh.</p>
+    <div class="tut">${TUTORIAL.map((t, i) => `<section class="pcard"><h4>${i + 1}. ${t[0]}</h4><ul>${t[1].map(x => `<li>${x}</li>`).join('')}</ul>
+      <a href="${TUT_URL}tutorial-${i + 1}.jpg" target="_blank" rel="noopener" title="Perbesar gambar"><img src="${TUT_URL}tutorial-${i + 1}.jpg" alt="Langkah ${i + 1}: ${t[0]}" loading="lazy"></a></section>`).join('')}</div>`);
+  window.scrollTo(0, 0);
 }
 function showTentang() {
   pubShell('about', `<h3 class="pjudul">TENTANG</h3><div class="card"><p><b>${esc(KONTAK.nama)}</b> adalah sistem administrasi event karate: pendaftaran atlet, kelas pertandingan, bagan, dan hasil kejuaraan.</p>
