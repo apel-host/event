@@ -113,7 +113,7 @@ window.google = { script: { get run() {
   return r;
 } } };
 </script>
-<script src="app.js?v=6" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
+<script src="app.js?v=7" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--aka:#c4162f;--ao:#1746a2;--c:#c4162f;--a:#a81127;--emas:#d4a52c;--bg:#f2f4f8;--t:#172033;--card:#fff;--bd:#e6e9f0;--bd2:#cfd5e1;--mut:#5d667a;--chip:#fbe9ec;--track:#e9ecf3;--sh:0 1px 2px #1720330d,0 8px 24px -12px #17203333}
@@ -359,4 +359,36 @@ header{position:relative;z-index:50}
 .tut img{display:block;max-width:calc(100% - 28px);height:auto;margin:0 auto 14px;border:1px solid var(--bd);border-radius:8px}
 </style>
 <style>.infoit{border:1px solid var(--bd);border-radius:8px;padding:10px;margin-top:8px}</style>
+<style>
+/* menu di atas, tetap menempel saat halaman digulir */
+.layout{display:block}
+.layout>.side{position:sticky;top:0;z-index:40;width:auto;min-height:0;margin:0 0 14px;padding:6px 0;background:var(--bg);border:0;border-radius:0;box-shadow:none;display:block}
+.layout>.side nav{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0;padding:6px;background:var(--card);border:1px solid var(--bd);border-radius:14px}
+.layout>.side nav button{width:auto;flex:none;text-align:center;white-space:nowrap;margin:0;padding:10px 16px;border:0;border-bottom:3px solid transparent;border-radius:10px;background:none;color:var(--mut)}
+.layout>.side nav button.on,.layout>.side nav button:active{background:var(--chip);color:var(--a);border-bottom-color:var(--aka)}
+/* lonceng Pesan & Notifikasi */
+#who{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+header .notif summary{position:relative;font-size:16px}
+.bdg{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#e11d48;color:#fff;font:700 11px/18px sans-serif;text-align:center}
+header .notif .bdg{position:absolute;top:-4px;right:-4px}
+header .akunm.notif>div{width:320px;max-height:70vh;overflow:auto;text-transform:none}
+header .notif h4{margin:0;padding:10px 12px;color:#fff;border-bottom:1px solid #ffffff2a}
+header .notif p{margin:0;padding:10px 12px;color:#bbb;font-size:13px}
+header .notif button small{display:block;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .notif button.semua{text-align:center;border-top:1px solid #ffffff2a}
+@media(max-width:700px){header .akunm.notif>div{position:fixed;left:8px;right:8px;top:62px;width:auto}}
+/* halaman pesan */
+.dm{display:flex;gap:14px;align-items:stretch}.dm>.card{margin:0}
+.dmk{flex:0 0 300px;min-width:0}.dmc{flex:1;min-width:0;display:flex;flex-direction:column;height:min(68vh,640px)}
+.dmd{max-height:52vh;overflow:auto}
+.dmd button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin:0 0 4px;text-align:left;background:none;color:inherit;border:1px solid var(--bd);box-shadow:none}
+.dmd button.on{background:var(--chip);border-color:var(--a)}.dmd small{display:block;opacity:.7;font-weight:400}
+.dmh{padding-bottom:8px;border-bottom:1px solid var(--bd)}.dmb{display:none;margin-right:8px}
+.dmisi{flex:1;overflow:auto;padding:10px 0;display:flex;flex-direction:column;gap:8px}
+.msg{align-self:flex-start;max-width:80%;padding:8px 12px;border-radius:12px;background:var(--chip);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.saya{align-self:flex-end;border:1px solid var(--a)}.msg small{display:block;opacity:.6;font-size:11px;text-align:right}
+.dmt{display:flex;gap:8px;align-items:flex-end}.dmt textarea{flex:1;margin:0}.dmt button{margin:0}
+@media(max-width:700px){.dmk{flex:1}.dm .dmc{display:none}.dm.buka .dmk{display:none}.dm.buka .dmc{display:flex}.dmb{display:inline-block}}
+</style>
+<style>.layout>.side{background:none}.layout>.side nav{background:linear-gradient(var(--card),var(--card)),var(--bg)}@media(max-width:700px){header .akunm .nm{max-width:22vw}}</style>
 </body></html>

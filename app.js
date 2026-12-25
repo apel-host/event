@@ -66,7 +66,7 @@ const APP_VER = 'v2026.11.28';   // ubah sesuai versi rilis
 function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.className = bad ? 'err' : ''; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3000); }
 /* indikator loading: selama menunggu server, layar dikunci agar tombol tidak terklik dua kali */
 let SIBUK = 0, tTampil, tTutup;
-const API_LATAR = ['logout', 'appLogo', 'jumlahPeserta', 'publicPoster'];   // berjalan di belakang, tanpa mengunci layar
+const API_LATAR = ['logout', 'appLogo', 'jumlahPeserta', 'publicPoster', 'notif', 'percakapan', 'kirimPesan'];   // berjalan di belakang, tanpa mengunci layar
 function sibuk(n) {
   SIBUK = Math.max(0, SIBUK + n);
   let el = $('sibuk');
@@ -162,7 +162,7 @@ function dashHtml(d, adm) {
 const BTN_KELUAR = '<button type="button" class="keluar" onclick="logout()" title="Keluar" aria-label="Keluar"><img src="data:image/png;base64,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" alt="Keluar" width="46" height="45"></button>';
 function setHdr(nama, html) {
   const isi = html ? html : nama ? esc(nama) : '';
-  $('who').innerHTML = isi ? `<details class="akunm"><summary><span class="ik">👤</span><span class="nm">${isi}</span></summary><div><button onclick="bukaProfil()">Profil</button><button onclick="logout()">Keluar</button></div></details>` : (PAGE === 'user' ? '<span class="hbs"><button class="hb member" onclick="showAuth()">LOGIN</button></span>' : '');
+  $('who').innerHTML = isi ? `${T ? loncengHtml() : ''}<details class="akunm"><summary><span class="ik">👤</span><span class="nm">${isi}</span></summary><div><button onclick="bukaProfil()">Profil</button><button onclick="logout()">Keluar</button></div></details>` : (PAGE === 'user' ? '<span class="hbs"><button class="hb member" onclick="showAuth()">LOGIN</button></span>' : '');
 }
 /* ---------- Hasil Event (publik, tombol di Dashboard) ---------- */
 async function showHasilPub(id) {
@@ -456,13 +456,14 @@ async function refreshSalam() {
 async function start(nama) {
   if (R !== PAGE) { logout(true); return; }
   setHdr(nama || (R === 'admin' ? 'Administrator' : 'Pengguna'));
+  mulaiNotif();
   const profil = R === 'user' ? refreshSalam() : null;
   try { await loadPub(); } catch (e) { toast(e.message, 1); return logout(true); }
   const p = await profil;
   if (p && !(p.NamaLengkap && p.Kontingen && p.Alamat && p.WA)) { toast('Silakan lengkapi profil Anda terlebih dahulu'); return go('profil'); }
   go(R === 'admin' ? 'event' : 'info');
 }
-function bukaProfil() { const m = document.querySelector('.akunm'); if (m) m.open = false; go(R === 'admin' ? 'akun' : 'profil'); }
+function bukaProfil() { tutupMenu(); go(R === 'admin' ? 'akun' : 'profil'); }
 document.addEventListener('click', e => { document.querySelectorAll('.akunm[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }); });
 function go(t) {
   tab = t;
@@ -1759,6 +1760,79 @@ async function gantiPassword() {
   await run('changePassword', { lama: v('cp0'), baru: v('cp1') }, 'Password diganti', () => go(tab));
 }
 async function setSt(id, status) { const r = await run('setUserStatus', { id, status }); if (typeof r === 'string') toast(r); go('users'); }
+
+/* ---------- Pesan (DM) & Notifikasi ---------- */
+let NOTIF = { pesan: [], item: [] }, NTM = null, CHAT = '', CTM = null, KONTAK_DM = [];
+const kunciDilihat = () => 'lihat_' + (SS.getItem('n') || '') + '_' + R;
+const dilihat = () => { try { return JSON.parse(localStorage.getItem(kunciDilihat()) || '[]'); } catch (e) { return []; } };
+function jumlahNotif() {
+  const d = dilihat();
+  return NOTIF.pesan.reduce((t, x) => t + x.jumlah, 0) + NOTIF.item.filter(x => x.aksi || d.indexOf(x.k) < 0).length;
+}
+function isiNotif() {
+  const pesan = NOTIF.pesan.map(x => `<button onclick="bukaPesan('${esc(x.id)}')">✉️ <b>${esc(x.nama)}</b> (${x.jumlah})<small>${esc(x.cuplikan)}</small></button>`);
+  const item = NOTIF.item.map((x, i) => `<button onclick="bukaNotif(${i})">🔔 ${esc(x.teks)}</button>`);
+  return `<h4>Pesan &amp; Notifikasi</h4>${pesan.concat(item).join('') || '<p>Belum Ada Pesan Baru</p>'}<button class="semua" onclick="bukaPesan('')">✉️ Buka Pesan</button>`;
+}
+const loncengHtml = () => { const n = jumlahNotif(); return `<details class="akunm notif" ontoggle="if(this.open)tandaiDilihat()"><summary aria-label="Pesan dan Notifikasi">🔔<b class="bdg"${n ? '' : ' style="display:none"'}>${n > 99 ? '99+' : n}</b></summary><div>${isiNotif()}</div></details>`; };
+function lukisNotif() {
+  const el = document.querySelector('.notif'); if (!el) return;
+  const n = jumlahNotif(), b = el.querySelector('.bdg');
+  b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none';
+  el.querySelector('div').innerHTML = isiNotif();
+}
+function tandaiDilihat() {
+  try { localStorage.setItem(kunciDilihat(), JSON.stringify(NOTIF.item.map(x => x.k))); } catch (e) {}
+  const b = document.querySelector('.notif .bdg'), n = jumlahNotif();
+  if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; }
+}
+async function cekNotif() {
+  if (!T || document.hidden) return;
+  const t = T;
+  try { const d = await api('notif'); if (T === t && d && d.item) { NOTIF = d; lukisNotif(); } }
+  catch (e) { if (/Sesi/.test(e.message) && T === t) logout(true); }
+}
+function mulaiNotif() { clearInterval(NTM); NOTIF = { pesan: [], item: [] }; NTM = setInterval(cekNotif, 60000); cekNotif(); }
+const tutupMenu = () => document.querySelectorAll('.akunm[open]').forEach(m => m.open = false);
+function bukaPesan(id) { tutupMenu(); CHAT = id || ''; go('pesan'); }
+function bukaNotif(i) {
+  const x = NOTIF.item[i]; if (!x) return;
+  tutupMenu(); if (x.ev) EV = x.ev; go(x.tab);
+}
+async function halPesan() {
+  clearInterval(CTM);
+  $('c').innerHTML = '<div class="card"><i>Memuat pesan…</i></div>';
+  const k = await run('kontak'); if (!k || tab !== 'pesan') return;
+  KONTAK_DM = k;
+  const lawan = k.find(x => x.ID === CHAT);
+  if (!lawan) CHAT = '';
+  $('c').innerHTML = `<div class="dm${CHAT ? ' buka' : ''}"><div class="card dmk"><h3>Pesan</h3>
+    <input placeholder="Cari nama..." oninput="const q=this.value.toLowerCase();document.querySelectorAll('.dmk button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')">
+    <div class="dmd">${k.length ? k.map(x => `<button class="${x.ID === CHAT ? 'on' : ''}" onclick="CHAT='${esc(x.ID)}';halPesan()"><span><b>${esc(x.Nama)}</b><small>${esc(x.Peran)}${x.Ket ? ' · ' + esc(x.Ket) : ''}</small></span>${x.Baru && x.ID !== CHAT ? `<i class="bdg">${x.Baru}</i>` : ''}</button>`).join('') : '<p><i>Belum ada kontak.</i></p>'}</div></div>
+    <div class="card dmc">${CHAT ? `<div class="dmh"><button class="s dmb" onclick="CHAT='';halPesan()">←</button><b>${esc(lawan.Nama)}</b> <small>${esc(lawan.Peran)}</small></div>
+      <div id="dmisi" class="dmisi"><i>Memuat…</i></div>
+      <div class="dmt"><textarea id="dmx" rows="2" maxlength="1000" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();kirimDm()}"></textarea><button id="dmk" onclick="kirimDm()">Kirim</button></div>`
+    : '<p><i>Pilih nama untuk mulai berkirim pesan.</i></p>'}</div></div>`;
+  if (!CHAT) return;
+  await muatChat();
+  CTM = setInterval(() => { if (!T || tab !== 'pesan' || !$('dmisi')) return clearInterval(CTM); if (!document.hidden) muatChat(); }, 15000);
+}
+async function muatChat() {
+  const id = CHAT;
+  let d; try { d = await api('percakapan', { id: id }); } catch (e) { if (/Sesi/.test(e.message)) logout(true); return; }
+  const el = $('dmisi'); if (!el || id !== CHAT) return;
+  const html = d.length ? d.map(m => `<div class="msg${m.Saya ? ' saya' : ''}"><div>${esc(m.Isi)}</div><small>${esc(dmy(String(m.Waktu).slice(0, 10)))} ${esc(String(m.Waktu).slice(11, 16))}${m.Saya && m.Dibaca ? ' · dibaca' : ''}</small></div>`).join('') : '<i>Belum ada pesan.</i>';
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; el.scrollTop = el.scrollHeight; cekNotif(); }
+}
+async function kirimDm() {
+  const x = $('dmx'), b = $('dmk'), isi = x.value.trim();
+  if (!isi || b.disabled) return;
+  b.disabled = true;
+  try { await api('kirimPesan', { ke: CHAT, isi: isi }); x.value = ''; await muatChat(); }
+  catch (e) { toast(e.message, 1); if (/Sesi/.test(e.message)) logout(true); }
+  b.disabled = false;
+}
+V.admin_pesan = V.user_pesan = halPesan;
 
 /* ---------- Init ---------- */
 function fitBrand() {
