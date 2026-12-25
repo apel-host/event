@@ -470,7 +470,7 @@ function go(t) {
   clearInterval(HMT);
   document.body.classList.remove('publik');
   const tabs = R === 'admin'
-    ? [['event', 'Event'], ...(SUP ? [['users', 'Akun User'], ['admins', 'Akun Admin']] : []), ['akun', 'Akun Saya']]
+    ? [['event', 'Event'], ...(SUP ? [['users', 'Akun User'], ['admins', 'Akun Admin']] : []), ['akun', 'Akun Saya'], ['tutor', 'Tutorial']]
     : [['info', 'Info Kejuaraan'], ['atlet', 'Daftar Nama Atlet'], ['profil', 'Profil Pengguna']];
   $('m').innerHTML = `<div class="layout"><aside class="side"><nav>${tabs.map(x => `<button class="${x[0] === t || (['detail', 'plist', 'pkelas', 'edit', 'akses', 'juara', 'hasil', 'bagan', 'bob', 'umum'].indexOf(t) >= 0 && x[0] === 'event') || (['event', 'pedit', 'juara'].indexOf(t) >= 0 && R === 'user' && x[0] === 'info') ? 'on' : ''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</nav></aside><div id="c"></div></div>`;
   (V[R + '_' + t] || (() => {}))();
@@ -1762,7 +1762,7 @@ async function gantiPassword() {
 async function setSt(id, status) { const r = await run('setUserStatus', { id, status }); if (typeof r === 'string') toast(r); go('users'); }
 
 /* ---------- Pesan (DM) & Notifikasi ---------- */
-let NOTIF = { pesan: [], item: [] }, NTM = null, CHAT = '', CTM = null, KONTAK_DM = [];
+let NOTIF = { pesan: [], item: [] }, NTM = null, CHAT = '', CTM = null, KONTAK_DM = [], BANYAK = false;
 const kunciDilihat = () => 'lihat_' + (SS.getItem('n') || '') + '_' + R;
 const dilihat = () => { try { return JSON.parse(localStorage.getItem(kunciDilihat()) || '[]'); } catch (e) { return []; } };
 function jumlahNotif() {
@@ -1794,7 +1794,7 @@ async function cekNotif() {
 }
 function mulaiNotif() { clearInterval(NTM); NOTIF = { pesan: [], item: [] }; NTM = setInterval(cekNotif, 60000); cekNotif(); }
 const tutupMenu = () => document.querySelectorAll('.akunm[open]').forEach(m => m.open = false);
-function bukaPesan(id) { tutupMenu(); CHAT = id || ''; go('pesan'); }
+function bukaPesan(id) { tutupMenu(); CHAT = id || ''; BANYAK = false; go('pesan'); }
 function bukaNotif(i) {
   const x = NOTIF.item[i]; if (!x) return;
   tutupMenu(); if (x.ev) EV = x.ev; go(x.tab);
@@ -1806,16 +1806,43 @@ async function halPesan() {
   KONTAK_DM = k;
   const lawan = k.find(x => x.ID === CHAT);
   if (!lawan) CHAT = '';
-  $('c').innerHTML = `<div class="dm${CHAT ? ' buka' : ''}"><div class="card dmk"><h3>Pesan</h3>
+  if (R !== 'admin') BANYAK = false;
+  if (BANYAK) CHAT = '';
+  $('c').innerHTML = `<div class="dm${CHAT || BANYAK ? ' buka' : ''}"><div class="card dmk"><h3>Pesan</h3>
+    ${R === 'admin' && k.length ? '<button class="g dmbc" onclick="BANYAK=true;halPesan()">✉️ Kirim ke Banyak</button>' : ''}
     <input placeholder="Cari nama..." oninput="const q=this.value.toLowerCase();document.querySelectorAll('.dmk button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')">
-    <div class="dmd">${k.length ? k.map(x => `<button class="${x.ID === CHAT ? 'on' : ''}" onclick="CHAT='${esc(x.ID)}';halPesan()"><span><b>${esc(x.Nama)}</b><small>${esc(x.Peran)}${x.Ket ? ' · ' + esc(x.Ket) : ''}</small></span>${x.Baru && x.ID !== CHAT ? `<i class="bdg">${x.Baru}</i>` : ''}</button>`).join('') : '<p><i>Belum ada kontak.</i></p>'}</div></div>
-    <div class="card dmc">${CHAT ? `<div class="dmh"><button class="s dmb" onclick="CHAT='';halPesan()">←</button><b>${esc(lawan.Nama)}</b> <small>${esc(lawan.Peran)}</small></div>
+    <div class="dmd">${k.length ? k.map(x => `<button class="${x.ID === CHAT ? 'on' : ''}" onclick="CHAT='${esc(x.ID)}';BANYAK=false;halPesan()"><span><b>${esc(x.Nama)}</b><small>${esc(x.Peran)}${x.Ket ? ' · ' + esc(x.Ket) : ''}</small></span>${x.Baru && x.ID !== CHAT ? `<i class="bdg">${x.Baru}</i>` : ''}</button>`).join('') : '<p><i>Belum ada kontak.</i></p>'}</div></div>
+    <div class="card dmc">${BANYAK ? formBanyak(k) : CHAT ? `<div class="dmh"><button class="s dmb" onclick="CHAT='';halPesan()">←</button><b>${esc(lawan.Nama)}</b> <small>${esc(lawan.Peran)}</small></div>
       <div id="dmisi" class="dmisi"><i>Memuat…</i></div>
       <div class="dmt"><textarea id="dmx" rows="2" maxlength="1000" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();kirimDm()}"></textarea><button id="dmk" onclick="kirimDm()">Kirim</button></div>`
     : '<p><i>Pilih nama untuk mulai berkirim pesan.</i></p>'}</div></div>`;
   if (!CHAT) return;
   await muatChat();
   CTM = setInterval(() => { if (!T || tab !== 'pesan' || !$('dmisi')) return clearInterval(CTM); if (!document.hidden) muatChat(); }, 15000);
+}
+function formBanyak(k) {
+  const user = k.filter(x => x.Peran === 'Manajer/Official'), lain = k.filter(x => x.Peran !== 'Manajer/Official');
+  const baris = x => `<label class="bcr"><input type="checkbox" value="${esc(x.ID)}" data-user="${x.Peran === 'Manajer/Official' ? 1 : ''}" onchange="hitungBanyak()"><span><b>${esc(x.Nama)}</b> <small>${esc(x.Peran)}${x.Ket ? ' · ' + esc(x.Ket) : ''}</small></span></label>`;
+  return `<div class="dmh"><button class="s" onclick="BANYAK=false;halPesan()">← Batal</button> <b>Kirim ke Banyak</b></div>
+    <p style="margin:8px 0"><small>Tiap penerima mendapat pesan pribadi dan tidak melihat penerima lain.</small></p>
+    <input placeholder="Cari nama atau kontingen..." oninput="const q=this.value.toLowerCase();document.querySelectorAll('.bcr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none')">
+    <label class="bcr"><input type="checkbox" id="bcsemua" onchange="pilihSemua(this.checked)"><span><b>Pilih semua Manajer/Official yang tampil</b></span></label>
+    <div class="bcl">${user.concat(lain).map(baris).join('')}</div>
+    <p style="margin:8px 0"><b id="bcn">0</b> penerima dipilih</p>
+    <div class="dmt"><textarea id="bcx" rows="2" maxlength="1000" placeholder="Tulis pesan..."></textarea><button id="bck" onclick="kirimBanyak()">Kirim</button></div>`;
+}
+const terpilih = () => Array.from(document.querySelectorAll('.bcl input:checked')).map(x => x.value);
+function hitungBanyak() { $('bcn').textContent = terpilih().length; }
+function pilihSemua(on) {
+  document.querySelectorAll('.bcl input[data-user="1"]').forEach(x => { if (!on || x.closest('.bcr').style.display !== 'none') x.checked = on; });
+  hitungBanyak();
+}
+async function kirimBanyak() {
+  const ke = terpilih(), isi = $('bcx').value.trim();
+  if (!ke.length) return toast('Pilih minimal satu penerima', 1);
+  if (!isi) return toast('Pesan masih kosong', 1);
+  if (ke.length > 1 && !confirm('Kirim pesan ini ke ' + ke.length + ' penerima?')) return;
+  await run('kirimBanyak', { ke: ke, isi: isi }, 'Pesan terkirim ke ' + ke.length + ' penerima', () => { BANYAK = false; return halPesan(); });
 }
 async function muatChat() {
   const id = CHAT;
@@ -1833,6 +1860,33 @@ async function kirimDm() {
   b.disabled = false;
 }
 V.admin_pesan = V.user_pesan = halPesan;
+
+const TUTORIAL_ADMIN = [
+  ['Login admin', 1, ['Akun admin <b>dibuat oleh Superadmin</b>, tidak bisa daftar sendiri.', 'Tekan <b>LOGIN</b>, isi Email dan Password, lalu <b>Masuk</b>.', 'Jika PIN sudah diatur, isi juga <b>PIN 6 digit</b>.']],
+  ['Amankan akun', 2, ['Buka menu <b>Akun Saya</b>.', 'Ganti password awal di <b>Ganti Password</b> (min. 8: huruf, angka, simbol).', 'Atur <b>Kode PIN Login</b> 6 digit. Email bisa diganti di <b>Ganti Email</b>.']],
+  ['Buat event', 3, ['Buka menu <b>Event</b>, isi formulir <b>Tambah Event</b>.', 'Isi nama, ketua panitia, informasi, lokasi, tanggal mulai dan selesai, serta <b>batas akhir pendaftaran</b>.', 'Ada biaya kontingen? Isi nominal dan rekeningnya. Kosongkan jika gratis.', 'Tekan <b>Simpan</b>.']],
+  ['Kenali kartu event', 4, ['Semua pekerjaan event dilakukan lewat tombol pada kartunya.', '<b>Kelola</b> (biaya dan kelas), <b>Hak Akses</b>, <b>Buat Info</b>, <b>Bagan</b>, <b>Juara &amp; Medali</b>, <b>BOB</b>.', '<b>Hasil Event</b> baru aktif setelah event selesai.', '<b>Hapus Event</b> ikut menghapus kelas dan peserta, dan tidak bisa dibatalkan.']],
+  ['Logo dan poster', 5, ['Tekan <b>Edit Event</b>. Data event juga bisa diubah di sini.', 'Unggah <b>Logo Kiri</b> dan <b>Logo Kanan</b> untuk kop PDF.', 'Unggah <b>Poster Event</b> untuk halaman depan.']],
+  ['Atur biaya pendaftaran', 6, ['Tekan <b>Kelola</b> → <b>Biaya Pendaftaran</b> → <b>+ Tambah Biaya</b>.', 'Pilih Kompetisi (Open/Debutan) dan Tipe Kelas (Perorangan/Beregu), isi biaya, lalu <b>Simpan</b>.', 'Buat biaya untuk setiap kombinasi yang dipertandingkan, sebelum membuat kelas.']],
+  ['Buat kategori umur', 7, ['Di halaman Kelola, pada <b>Kategori Umur</b> tekan <b>+ Baru</b>.', 'Isi nama, tipe kompetisi, umur dari dan sampai. Isi <b>cut off</b> bila umur dihitung pada tanggal tertentu.', 'Bisa juga <b>Salin dari Event Lain</b> atau <b>Import Excel</b>.']],
+  ['Buat kelas pertandingan', 8, ['Pada <b>Kelas Pertandingan</b> tekan <b>+ Tambah Kelas</b>.', 'Isi nama kelas, tipe, jenis (Kata/Kumite), gender, kompetisi, dan kelompok umur.', 'Kumite per berat: centang <b>Berat badan jadi syarat</b>. Tekan <b>Simpan</b>.', 'Kelas banyak: gunakan <b>Template Excel</b> lalu <b>Import Excel</b>.']],
+  ['Umumkan info event', 9, ['Di kartu event tekan <b>Buat Info</b>.', 'Isi judul, tempat, tanggal, waktu, dan deskripsi, lalu <b>Simpan</b>.', 'Info tampil di tombol <b>Info Event</b> milik manajer/official.']],
+  ['Setujui hak akses', 10, ['Tekan <b>Hak Akses</b>. Permintaan baru juga muncul di <b>lonceng</b>.', 'Ada biaya kontingen? Tekan <b>Lihat</b> dan periksa bukti transfer.', 'Tekan <b>Beri Akses</b> atau <b>Tolak</b>.', 'Lewat batas daftar, gunakan <b>Buka Pendaftaran</b> bila peserta masih boleh menambah atlet.']],
+  ['Pantau peserta', 11, ['Tekan <b>Daftar Peserta</b> untuk melihat peserta dan total biaya.', 'Unduh <b>CSV</b> atau <b>PDF</b> (seluruh, per kontingen, atau rekap).', 'Tombol <b>Hapus</b> membatalkan pendaftaran yang keliru.']],
+  ['Cetak peserta per kelas', 12, ['Setelah pendaftaran ditutup, tekan <b>Daftar Nama Peserta per Kelas</b>.', 'Periksa isi tiap kelas, lalu <b>Download PDF</b> untuk technical meeting dan penyusunan bagan.']],
+  ['Unggah bagan', 13, ['Susun bagan di luar aplikasi dan simpan sebagai <b>PDF</b> (maks. 6 MB).', 'Tekan <b>Bagan</b>, unggah pada <b>Bagan Belum Dipertandingkan</b>.', 'Setelah kelas selesai, tekan <b>Tandai sudah dipertandingkan</b>.']],
+  ['Isi juara dan medali', 14, ['Saat hari pertandingan, tekan <b>Juara &amp; Medali</b>.', 'Di tiap kelas pilih atlet Emas, Perak, dan Perunggu (maks. 2), lalu tekan <b>Simpan</b> di tiap baris.', 'Perolehan medali terhitung otomatis. Unduh CSV atau PDF bila perlu.']],
+  ['Buat kelas BOB (bila ada)', 15, ['Isi dulu juara 1 tiap kelas, lalu tekan <b>BOB</b>.', 'Pilih jenis kelamin, kelompok umur, dan Kata/Kumite, lalu tekan tombol <b>BOB</b>.', 'Calonnya otomatis diambil dari peraih Emas.']],
+  ['Isi juara BOB', 18, ['Buka lagi <b>Juara &amp; Medali</b>, gulir ke bagian <b>BOB</b>.', 'Pilih Juara 1, 2, dan 3 dari daftar calon, lalu tekan <b>Simpan</b>.']],
+  ['Event berakhir', 16, ['Event dianggap selesai <b>sehari setelah tanggal selesai</b>. Akses manajer ke event ditutup otomatis.', 'Pastikan semua juara terisi, lalu tekan <b>Hasil Event</b>.', 'Tekan <b>Download Hasil Event (PDF)</b> dan simpan sebagai arsip.', 'Unduh juga file bagan dari menu Bagan. Jangan hapus event bila hasilnya masih dibutuhkan.']],
+  ['Khusus Superadmin: akun', 17, ['<b>Akun Admin</b>: isi nama, email, password awal, lalu <b>Buat Akun Admin</b>. Admin hanya mengelola event buatannya.', '<b>Akun User</b>: setujui, tolak, atau buat akun manajer/official.']]
+];
+function admTutor() {
+  $('c').innerHTML = `<div class="card"><h3 style="margin-top:0">📘 Tutorial Admin: dari membuat event sampai selesai</h3><p>Gambar memakai data contoh. Ketuk gambar untuk memperbesar.</p></div>
+    <div class="tut">${TUTORIAL_ADMIN.map((t, i) => `<section class="pcard"><h4>${i + 1}. ${t[0]}</h4><ul>${t[2].map(x => `<li>${x}</li>`).join('')}</ul>
+      <a href="${TUT_URL}admin-${t[1]}.jpg" target="_blank" rel="noopener"><img src="${TUT_URL}admin-${t[1]}.jpg" alt="Langkah ${i + 1}: ${t[0]}" loading="lazy"></a></section>`).join('')}</div>`;
+}
+V.admin_tutor = admTutor;
 
 /* ---------- Init ---------- */
 function fitBrand() {
