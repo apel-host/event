@@ -1540,15 +1540,22 @@ function medaliHtml(by) {
     <p><small>Urutan: jumlah emas, lalu perak, lalu perunggu.</small></p>` : '<p><i>Belum ada data juara.</i></p>';
 }
 /* ---------- Piagam juara ---------- */
-async function buatPiagam(daftar, jarakMm, latar) {
+async function buatPiagam(daftar, jarakMm, latar, judul) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.create(), W = 841.89, H = 595.28;
-  const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), tebal = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
   const img = latar ? await (latar.png ? pdf.embedPng(latar.data) : pdf.embedJpg(latar.data)) : null;
   daftar.forEach(d => {
     const hal = pdf.addPage([W, H]);
     if (img) hal.drawImage(img, { x: 0, y: 0, width: W, height: H });
     const atas = jarakMm * 72 / 25.4;
+    const bersih = t => String(t).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
+    const tengah = (teks, uk, y, f) => {
+      const t = bersih(teks), u = Math.min(uk, uk * (W - 100) / f.widthOfTextAtSize(t, uk));
+      hal.drawText(t, { x: (W - f.widthOfTextAtSize(t, u)) / 2, y, size: u, font: f });
+    };
+    if (judul) tengah(judul, 30, Math.min(H - 40, H - atas + 60), tebal);
+    if (d.acara) tengah(d.acara, 16, H - atas - 98, font);
     [[d.nama, 24, 0], ['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
       const t = String(teks).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
       const u = Math.min(uk, uk * (W - 100) / font.widthOfTextAtSize(t, uk));   // diperkecil bila terlalu panjang
@@ -1559,10 +1566,17 @@ async function buatPiagam(daftar, jarakMm, latar) {
   });
   return pdf.saveAsBase64();
 }
+function pilihPiagam() {
+  const t = $('pgt').value;
+  $('pgkw').style.display = t === 'panitia' ? 'none' : '';
+  $('pgm').style.display = t === 'panitia' ? '' : 'none';
+}
 async function cetakPiagam() {
-  const kid = $('pgk').value, no = { Emas: 1, Perak: 2, Perunggu: 3 };
-  const urut = (D.kelas || []).map(k => k.ID);
-  const daftar = JU.j.filter(j => !kid || j.KelasID === kid)
+  const kid = $('pgk').value, no = { Emas: 1, Perak: 2, Perunggu: 3 }, jenis = $('pgt').value;
+  const urut = (D.kelas || []).map(k => k.ID), acara = byId(D.events || [], EV).Nama;
+  let daftar;
+  if (jenis === 'prestasi') {
+  daftar = JU.j.filter(j => !kid || j.KelasID === kid)
     .sort((a, b) => urut.indexOf(a.KelasID) - urut.indexOf(b.KelasID) || no[a.Peringkat] - no[b.Peringkat])
     .map(j => {
       // Juara X + jenis kompetisi + kelas pertandingan + kategori umur + jenis kelamin
@@ -1570,11 +1584,22 @@ async function cetakPiagam() {
       const beregu = jn.Nama === 'Beregu' && !/beregu/i.test(k.Nama) ? 'Beregu' : '';
       return { nama: String(j.Nama).toUpperCase(), isi: ['Juara ' + no[j.Peringkat], jn.JenisEvent, k.Nama, beregu, ku.Nama, k.JenisKelamin].filter(Boolean).join(' ') };
     });
-  if (!daftar.length) return toast('Belum ada data juara', 1);
+  } else if (jenis === 'atlet') {
+    // satu piagam per atlet walaupun ikut beberapa kelas
+    const unik = new Map();
+    JU.p.filter(x => !kid || x.KelasID === kid).forEach(x => unik.set(x.AtletID || x.NamaLengkap + '|' + x.TanggalLahir, x));
+    daftar = [...unik.values()].sort((a, b) => String(a.NamaLengkap).localeCompare(b.NamaLengkap))
+      .map(x => ({ nama: String(x.NamaLengkap).toUpperCase(), isi: 'Peserta', acara }));
+  } else {
+    const peran = $('pgp').value.trim();
+    if (!peran) return toast('Isi peran terlebih dahulu', 1);
+    daftar = $('pgn').value.split('\n').map(n => n.trim()).filter(Boolean).map(nama => ({ nama, isi: peran, acara }));
+  }
+  if (!daftar.length) return toast(jenis === 'panitia' ? 'Isi nama terlebih dahulu' : 'Belum ada data ' + (jenis === 'atlet' ? 'atlet' : 'juara'), 1);
   const f = $('pgb').files[0], mm = Math.min(170, Math.max(20, Number($('pgy').value) || 90));
   try {
     const latar = f ? { png: f.type === 'image/png', data: await f.arrayBuffer() } : null;
-    lihatPdf({ b64: await buatPiagam(daftar, mm, latar), name: 'piagam_juara.pdf', mime: 'application/pdf' }, 'Piagam Juara');
+    lihatPdf({ b64: await buatPiagam(daftar, mm, latar, $('pgj').checked ? (jenis === 'prestasi' ? 'PIAGAM PRESTASI' : 'PIAGAM PENGHARGAAN') : ''), name: 'piagam_' + jenis + '.pdf', mime: 'application/pdf' }, 'Piagam');
   } catch (e) { console.error(e); toast('Piagam gagal dibuat: ' + e.message, 1); }
 }
 async function reloadJuara() { JU.j = (await run('listJuara', { eventId: EV })) || []; JU.b = (await run('listBob', { eventId: EV })) || JU.b; renderMedali(); renderJuara(); renderBobJuara(); }
@@ -2062,11 +2087,15 @@ const V = {
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><div><label>Rekap berdasarkan</label><select id="jb" style="width:auto" onchange="renderMedali()"><option value="Kontingen">Kontingen</option><option value="Perguruan">Perguruan</option></select></div>
     <button class="s g" style="margin-bottom:10px" onclick="csvMedali()">⬇ CSV</button> <button class="s g" style="margin-bottom:10px" onclick="pdfJuara('medali')">⬇ PDF</button></div>
     <div id="jm"></div></div>
-    <div class="card"><h3 style="margin-top:0">📜 Piagam Juara</h3>
-    <p style="margin:0 0 8px"><small>A4 mendatar, satu halaman per atlet. Tanpa gambar latar, yang dicetak hanya tulisan (untuk kertas piagam yang sudah jadi).</small></p>
-    <div class="grid"><div><label>Kelas</label><select id="pgk"><option value="">Semua kelas</option>${(D.kelas || []).filter(k => k.EventID === EV).map(k => `<option value="${esc(k.ID)}">${esc(k.Nama)}</option>`).join('')}</select></div>
+    <div class="card"><h3 style="margin-top:0">📜 Piagam</h3>
+    <p style="margin:0 0 8px"><small>A4 mendatar, satu halaman per nama. Hilangkan centang judul bila kertas sudah berjudul. Tanpa gambar latar, yang dicetak hanya tulisan (untuk kertas piagam yang sudah jadi).</small></p>
+    <div class="grid"><div><label>Jenis piagam</label><select id="pgt" onchange="pilihPiagam()"><option value="prestasi">Prestasi (juara)</option><option value="atlet">Penghargaan semua atlet</option><option value="panitia">Penghargaan panitia / wasit / juri</option></select></div>
+    <div id="pgkw"><label>Kelas</label><select id="pgk"><option value="">Semua kelas</option>${(D.kelas || []).filter(k => k.EventID === EV).map(k => `<option value="${esc(k.ID)}">${esc(k.Nama)}</option>`).join('')}</select></div>
     <div><label>Jarak nama dari atas (mm)</label><input id="pgy" type="number" min="20" max="170" value="90"></div>
     <div><label>Gambar latar (opsional)</label><input id="pgb" type="file" accept="image/jpeg,image/png"></div></div>
+    <div id="pgm" style="display:none"><label>Peran</label><input id="pgp" list="pgpl" value="Panitia"><datalist id="pgpl"><option value="Panitia"><option value="Wasit"><option value="Juri"><option value="Wasit Juri"></datalist>
+    <label>Nama (satu nama per baris)</label><textarea id="pgn" rows="6"></textarea></div>
+    <label><input id="pgj" type="checkbox" checked style="width:auto"> Cetak judul piagam</label>
     <button onclick="cetakPiagam()">📜 Buat Piagam</button></div>
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>
     <p style="margin:0 0 8px"><small>Pilih atlet untuk Juara 1 (Emas), Juara 2 (Perak) dan Juara 3 (Perunggu, maksimal 2 atlet) di setiap kelas. Hanya atlet yang terdaftar di kelas tersebut yang bisa dipilih.</small></p>
