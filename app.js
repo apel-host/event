@@ -162,16 +162,16 @@ function dashHtml(d, adm) {
       ${adm ? `<div class="kpi"><div class="ki">💰</div><div><div class="kv" style="font-size:18px">${rp(k.biaya)}</div><div class="kl">Total Biaya Pendaftaran</div></div></div>` : ''}
     </div>
     <div class="dg">
+      ${jadwalCard(d.eventId, adm)}
+      <div class="card"><h4 style="margin-top:0">Tren Pendaftaran (7 hari)</h4>${spark}</div>
       <div class="card"><h4 style="margin-top:0">Komposisi Putra / Putri</h4><div style="display:flex;gap:16px;align-items:center">
         <div class="donut" style="background:${tot ? `conic-gradient(#1e88e5 0 ${pp}%,#ec407a ${pp}% 100%)` : '#e0e0e0'}"><div><b>${tot}</b>atlet</div></div>
         <div><p style="margin:4px 0"><span style="color:#1e88e5">●</span> Putra: <b>${k.putra}</b></p><p style="margin:4px 0"><span style="color:#ec407a">●</span> Putri: <b>${k.putri}</b></p></div></div></div>
+    </div>
+    <div class="baris4">
       <div class="card"><h4 style="margin-top:0">Kelas Terisi</h4><div class="bar"><div class="bt" style="height:18px"><i style="width:${pct}%;background:#43a047"></i></div><b style="min-width:44px">${pct}%</b></div>
         <p style="margin:4px 0">${k.kelasTerisi} dari ${k.kelasTotal} kelas memiliki peserta.</p>
         ${d.kelasKosong.length ? `<p style="margin:6px 0 2px"><small>Belum ada peserta:</small></p>${d.kelasKosong.map(x => `<span class="chip">${esc(x)}</span>`).join('')}` : ''}</div>
-      ${jadwalCard(d.eventId, adm)}
-    </div>
-    <div class="baris4">
-      <div class="card"><h4 style="margin-top:0">Tren Pendaftaran (7 hari)</h4>${spark}</div>
       <div class="card"><h4 style="margin-top:0">Pendaftaran per Jenis Event & Pertandingan</h4>${bars(d.perJenis, 'n', 'v', '#ef6c00')}</div>
       <div class="card"><h4 style="margin-top:0">5 Perguruan Terbanyak</h4>${bars(d.perguruan, 'n', 'v', '#7cb342')}</div>
       <div class="card"><h4 style="margin-top:0">Pendaftaran per Kelompok Umur</h4>${bars(d.perUmur, 'n', 'v', '#8e24aa')}</div>
