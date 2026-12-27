@@ -206,11 +206,13 @@ async function showHasilPub(id) {
   const jk = grp(d.juara || []), pk = grp(d.peserta || []);
   $('c').innerHTML = `<p><button class="s" onclick="showEvent('${esc(d.event.ID)}')">← Kembali ke Event</button></p>
   <div class="card"><h3 style="margin-top:0">📊 Hasil Event · ${esc(d.event.Nama)}</h3>
-  <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan PDF diunduh terpisah dari menu Bagan.</small></p>
+  <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan dapat dilihat di bagian Bagan Pertandingan.</small></p>
   <button class="g" onclick="pdfHasilPub('${esc(d.event.ID)}')">⬇ Download Hasil Event (PDF)</button></div>
   <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Kontingen</h3>${medaliHtml('Kontingen')}</div>
     <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>
   <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>${jk.length ? jk.map((o, i) => `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)}</h4><div class="tw"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${o.l.slice().sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div>`).join('') : '<p><i>Belum ada data juara.</i></p>'}</div>
+  ${(d.bob || []).length ? `<div class="card"><h3 style="margin-top:0">🏆 BOB (Best of the Best)</h3>${tbl([['Kelas BOB', 'Kelas'], ['Peringkat', '', j => `${ico[j.Peringkat] || ''} ${ord[j.Peringkat] || esc(j.Peringkat)}`], ['Nama Atlet', 'Nama'], ['Kontingen', 'Kontingen'], ['Perguruan', 'Perguruan']], d.bob.slice().sort((a, b) => a.Kelas.localeCompare(b.Kelas, 'id') || ord[a.Peringkat] - ord[b.Peringkat]))}</div>` : ''}
+  ${[['Belum', '⏳ Bagan Sebelum Pertandingan'], ['Sudah', '✅ Bagan Sesudah Pertandingan']].map(([st, jd]) => { const l = (d.bagan || []).filter(x => x.Status === st); return `<div class="card"><h3 style="margin-top:0">${jd}</h3>${l.length ? tbl([['Nama Bagan', 'Nama']], l, x => `<button class="s g" onclick="bacaBagan('${esc(x.ID)}')">📄 Lihat</button>`) : '<p><i>Belum ada bagan.</i></p>'}</div>`; }).join('')}
   <div class="card"><h3 style="margin-top:0">🥋 Daftar Peserta per Kelas</h3>${pk.length ? pk.map((o, i) => { const l = o.l.slice().sort((a, b) => String(a.NamaLengkap).localeCompare(String(b.NamaLengkap))); return `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)} <small style="color:var(--mut)">(${l.length} peserta)</small></h4>${tbl([['No', '', r => r._n], ['Nama Lengkap', 'NamaLengkap'], ['Nama Tim', 'Kontingen'], ['Nama Perguruan', 'Perguruan']], l.map((r, j) => Object.assign({}, r, { _n: j + 1 })))}`; }).join('') : '<p><i>Belum ada peserta.</i></p>'}</div>`;
 }
 async function pdfHasilPub(id) { dlFile(await run('hasilPdfPublik', { eventId: id })); }
@@ -411,10 +413,15 @@ function muatPdfJs() {
     document.head.appendChild(sc);
   });
 }
-async function bacaProposal(id) {
-  const r = await run('publicProposal', { eventId: id }); if (!r) return;
+async function bacaProposal(id) { lihatPdf(await run('publicProposal', { eventId: id }), 'Proposal Kegiatan'); }
+async function bacaBagan(id) {
+  const r = await run('publicBagan', { id: id }); if (!r) return;
+  if (r.mime === 'application/pdf') lihatPdf(r, 'Bagan Pertandingan'); else dlFile(r);
+}
+async function lihatPdf(r, judul) {
+  if (!r) return;
   const box = document.createElement('div'); box.className = 'pdfv';
-  box.innerHTML = '<div class="pdfb"><b>Proposal Kegiatan</b><span><button class="g">⬇ Unduh</button> <button>✕ Tutup</button></span></div><div class="pdfi"><p>Memuat proposal…</p></div>';
+  box.innerHTML = `<div class="pdfb"><b>${judul}</b><span><button class="g">⬇ Unduh</button> <button>✕ Tutup</button></span></div><div class="pdfi"><p>Memuat file…</p></div>`;
   const [unduh, tutup] = box.querySelectorAll('button'), isi = box.querySelector('.pdfi');
   const selesai = () => { box.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', esck); };
   const esck = e => { if (e.key === 'Escape') selesai(); };
@@ -433,7 +440,7 @@ async function bacaProposal(id) {
       isi.appendChild(c);
       await hal.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
     }
-  } catch (e) { console.error(e); isi.innerHTML = '<p>Proposal tidak dapat ditampilkan. Gunakan tombol Unduh.</p>'; }
+  } catch (e) { console.error(e); isi.innerHTML = '<p>File tidak dapat ditampilkan. Gunakan tombol Unduh.</p>'; }
 }
 
 function showAuth() {
