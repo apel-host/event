@@ -119,19 +119,9 @@ const byId = (arr, id) => arr.find(x => x.ID === id) || {};
 
 /* Tampilan dashboard statistik: adm=true (admin, lengkap) / false (publik: tanpa biaya & tanpa notifikasi admin) */
 function dashHtml(d, adm) {
-    const RL = adm ? "go('dashboard')" : 'showPublic()';
-    const al = [];
-    if (adm && d.pending.akun) al.push(`<a href="#" onclick="go('users');return false">👤 <b>${d.pending.akun}</b> akun pengguna menunggu persetujuan →</a>`);
-    if (adm && d.pending.akses) al.push(`<a href="#" onclick="go('event');return false">🔑 <b>${d.pending.akses}</b> permintaan hak akses event menunggu (Event → Hak Akses) →</a>`);
-    const sel = d.ringkasan.length ? `<select id="dbe" style="width:auto;margin:0" onchange="DBEV=this.value;${RL}">${d.ringkasan.map(e => `<option value="${esc(e.ID)}"${e.ID === d.eventId ? ' selected' : ''}>${esc(e.Nama)}</option>`).join('')}</select>` : '';
     const cur = d.ringkasan.find(e => e.ID === d.eventId) || {};
-    const hasilBtn = !d.ringkasan.length ? '' : cur.Selesai
-      ? `<button class="g" style="white-space:nowrap" onclick="${adm ? `openHasil('${esc(cur.ID)}')` : `showHasilPub('${esc(cur.ID)}')`}">📊 Hasil Event</button>`
-      : '<button disabled style="white-space:nowrap;background:#666;opacity:.55;cursor:not-allowed" title="Tersedia setelah event selesai">📊 Hasil Event</button>';
-    const ttl = adm ? '' : '<h3 style="margin:0">📊 Dashboard Statistik Event</h3>';   // admin: judul tidak ditampilkan (menu sudah "Dashboard")
-    const head = (ttl || sel || al.length) ? `<div class="card">${(ttl || sel) ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">${ttl}<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${hasilBtn}${sel}</div></div>` : ''}
-      ${al.length ? `<div class="alert">${al.join('<br>')}</div>` : ''}</div>` : '';
-    if (!d.kpi) return head + '<div class="card"><i>Belum ada event.' + (adm ? ' Buat event di menu Event.' : '') + '</i></div>';
+    const head = `<div class="card"><h3 style="margin:0">📈 Overview · ${esc(cur.Nama || '')}</h3></div>`;
+    if (!d.kpi) return '<div class="card"><i>Data event tidak ditemukan.</i></div>';
     const k = d.kpi, tot = k.putra + k.putri, pp = tot ? Math.round(k.putra / tot * 100) : 0;
     const pct = k.kelasTotal ? Math.round(k.kelasTerisi / k.kelasTotal * 100) : 0;
     const bars = (arr, a, b, col) => { const mx = Math.max(1, ...arr.map(x => x[b])); return arr.length ? arr.map(x => `<div class="bar"><span class="bl" title="${esc(x[a])}">${esc(x[a])}</span><div class="bt"><i style="width:${Math.max(4, x[b] / mx * 100)}%;background:${col}"></i></div><b>${x[b]}</b></div>`).join('') : '<p><i>Belum ada data.</i></p>'; };
@@ -168,9 +158,7 @@ function dashHtml(d, adm) {
       <div class="card"><h4 style="margin-top:0">5 Kelas Terpopuler</h4>${bars(d.topKelas, 'n', 'v', '#00acc1')}</div>
       <div class="card"><h4 style="margin-top:0">5 Perguruan Terbanyak</h4>${bars(d.perguruan, 'n', 'v', '#7cb342')}</div>
       <div class="card"><h4 style="margin-top:0">💡 Insight</h4><ul class="ins">${ins.map(x => `<li>${x}</li>`).join('')}</ul></div>
-    </div>
-    <div class="card" style="margin-top:14px"><h4 style="margin-top:0">Perbandingan Semua Event</h4>${tbl([['Event', 'Nama'], ['Kontingen', 'kontingen'], ['Atlet', 'atlet'], ['Pendaftaran', 'pendaftaran']].concat(adm ? [['Total Biaya', '', r => rp(r.biaya)]] : []), d.ringkasan,
-      r => `<button class="s g" onclick="DBEV='${esc(r.ID)}';${RL}">Lihat</button>`)}</div>`;
+    </div>`;
 }
 
 /* ---------- Auth ---------- */
@@ -187,12 +175,12 @@ async function showHasilPub(id) {
   const kotak = $('c');
   const d = await run('hasilPublik', { eventId: id });
   if (!kotak.isConnected) return;
-  if (!d) { showPublic(); return; }
+  if (!d) { showEvent(id); return; }
   JU = { p: [], j: d.juara || [] };
   const ord = { Emas: 1, Perak: 2, Perunggu: 3 }, ico = { Emas: '🥇', Perak: '🥈', Perunggu: '🥉' };
   const grp = (arr) => { const g = {}; arr.forEach(x => (g[x.KelasID] = g[x.KelasID] || { k: x.Kelas, l: [] }).l.push(x)); return Object.keys(g).map(k => g[k]).sort((a, b) => a.k.localeCompare(b.k, 'id')); };
   const jk = grp(d.juara || []), pk = grp(d.peserta || []);
-  $('c').innerHTML = `<p><button class="s" onclick="showPublic()">← Kembali ke Dashboard</button></p>
+  $('c').innerHTML = `<p><button class="s" onclick="showEvent('${esc(d.event.ID)}')">← Kembali ke Event</button></p>
   <div class="card"><h3 style="margin-top:0">📊 Hasil Event · ${esc(d.event.Nama)}</h3>
   <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan PDF diunduh terpisah dari menu Bagan.</small></p>
   <button class="g" onclick="pdfHasilPub('${esc(d.event.ID)}')">⬇ Download Hasil Event (PDF)</button></div>
@@ -202,17 +190,15 @@ async function showHasilPub(id) {
   <div class="card"><h3 style="margin-top:0">🥋 Daftar Peserta per Kelas</h3>${pk.length ? pk.map((o, i) => { const l = o.l.slice().sort((a, b) => String(a.NamaLengkap).localeCompare(String(b.NamaLengkap))); return `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)} <small style="color:var(--mut)">(${l.length} peserta)</small></h4>${tbl([['No', '', r => r._n], ['Nama Lengkap', 'NamaLengkap'], ['Nama Tim', 'Kontingen'], ['Nama Perguruan', 'Perguruan']], l.map((r, j) => Object.assign({}, r, { _n: j + 1 })))}`; }).join('') : '<p><i>Belum ada peserta.</i></p>'}</div>`;
 }
 async function pdfHasilPub(id) { dlFile(await run('hasilPdfPublik', { eventId: id })); }
-/* halaman awal publik: Dashboard Statistik Event (tanpa login) */
-async function showPublic() {
+/* Overview (statistik) satu event, halaman publik tanpa login */
+async function showOverview(id) {
   if (!T) setHdr();
-  pubShell('stat', '<div id="c"><div class="card"><i>Memuat statistik…</i></div></div>');
+  pubShell('home', `<p><button class="s" onclick="showEvent('${esc(id)}')">← Kembali ke Event</button></p><div id="c"><div class="card"><i>Memuat overview…</i></div></div>`);
+  window.scrollTo(0, 0);
   const kotak = $('c');
-  let d = null;
-  d = await run('publicDashboard', { eventId: DBEV });
+  const d = await run('publicDashboard', { eventId: id });
   if (!kotak.isConnected) return;
-  if (!d) { $('c').innerHTML = '<div class="card"><i>Statistik gagal dimuat. Muat ulang halaman.</i></div>'; return; }
-  DBEV = d.eventId || '';
-  $('c').innerHTML = dashHtml(d, false);
+  kotak.innerHTML = !d ? '<div class="card"><i>Overview gagal dimuat. Muat ulang halaman.</i></div>' : dashHtml(d.eventId === id ? d : { ringkasan: [] }, false);
 }
 /* ===== Halaman depan publik ===== */
 /* Isi kontak panitia di sini. Baris yang kosong tidak ditampilkan. */
@@ -228,9 +214,9 @@ const keMenu = () => go(R === 'admin' ? 'event' : 'info');
 function pubShell(aktif, isi) {
   clearInterval(HMT);
   document.body.classList.add('publik');
-  const menu = [['home', '🏠 Home', 'showHome()'], ['stat', '📊 Statistik', 'showPublic()'], ['tutor', '📘 Tutorial', 'showTutorial()'], ['about', 'ℹ️ Tentang', 'showTentang()']];
+  const menu = [['home', '🏠 Home', 'showHome()'], ['tutor', '📘 Tutorial', 'showTutorial()'], ['about', 'ℹ️ Tentang', 'showTentang()']];
   if (T) menu.unshift(['menu', '👤 Menu Saya', 'keMenu()']);
-  const link = [['Pendaftaran Peserta Karate', 'showAuth()'], ['Daftar Akun Manajer / Official', 'showReg()'], ['Statistik Event', 'showPublic()']];
+  const link = [['Pendaftaran Peserta Karate', 'showAuth()'], ['Daftar Akun Manajer / Official', 'showReg()']];
   const sos = [['Facebook', KONTAK.facebook], ['YouTube', KONTAK.youtube], ['Instagram', KONTAK.instagram]].filter(x => urlAman(x[1]));
   $('m').innerHTML = `<div class="pnav"><div>${menu.map(x => `<button class="${x[0] === aktif ? 'on' : ''}" onclick="${x[2]}">${x[1]}</button>`).join('')}</div></div>
     <div class="pbody">${isi}</div>
@@ -305,7 +291,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button></div>
+      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button></div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -489,7 +475,7 @@ function go(t) {
   const tabs = R === 'admin'
     ? [['event', 'Event'], ...(SUP ? [['users', 'Akun User'], ['admins', 'Akun Admin']] : []), ['akun', 'Akun Saya'], ['tutor', 'Tutorial']]
     : [['info', 'Info Kejuaraan'], ['atlet', 'Daftar Nama Atlet'], ['profil', 'Profil Pengguna']];
-  $('m').innerHTML = `<div class="layout"><aside class="side"><nav>${tabs.map(x => `<button class="${x[0] === t || (['detail', 'plist', 'pkelas', 'edit', 'akses', 'juara', 'hasil', 'bagan', 'bob', 'umum'].indexOf(t) >= 0 && x[0] === 'event') || (['event', 'pedit', 'juara'].indexOf(t) >= 0 && R === 'user' && x[0] === 'info') ? 'on' : ''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</nav></aside><div id="c"></div></div>`;
+  $('m').innerHTML = `<div class="layout"><aside class="side"><nav>${tabs.map(x => `<button class="${x[0] === t || (['detail', 'plist', 'pkelas', 'edit', 'akses', 'juara', 'hasil', 'bagan', 'bob', 'umum', 'overview'].indexOf(t) >= 0 && x[0] === 'event') || (['event', 'pedit', 'juara', 'overview'].indexOf(t) >= 0 && R === 'user' && x[0] === 'info') ? 'on' : ''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</nav></aside><div id="c"></div></div>`;
   (V[R + '_' + t] || (() => {}))();
 }
 
@@ -498,6 +484,15 @@ function openEvent(id) {
   EV = id; go('event');
 }
 function openEventA(id) { EV = id; ED = ''; go('detail'); }
+function openOv(id) { EV = id; go('overview'); }
+async function tampilOverview() {
+  const adm = R === 'admin', id = EV;
+  $('c').innerHTML = `<p><button class="s" onclick="go('${adm ? 'event' : 'info'}')">← Kembali</button></p><div id="ov"><div class="card"><i>Memuat overview…</i></div></div>`;
+  const kotak = $('ov');
+  const d = await run(adm ? 'dashboard' : 'publicDashboard', { eventId: id });
+  if (!kotak.isConnected) return;
+  kotak.innerHTML = !d ? '<div class="card"><i>Overview gagal dimuat. Coba lagi.</i></div>' : dashHtml(d.eventId === id ? d : { ringkasan: [] }, adm);
+}
 const kuTipe = () => (document.querySelector('input[name=kt]:checked') || {}).value || '';
 function kuPreview() {
   const n = $('kn').value.trim(), a = +$('ku1').value, b = +$('ku2').value;
@@ -1458,6 +1453,8 @@ const V = {
     <button onclick="gantiPassword()">Ganti Password</button></div>`;
     fitEdit();
   },
+  admin_overview: tampilOverview,
+  user_overview: tampilOverview,
   admin_event() {
     const ev = D.events || [];
     $('c').innerHTML = `<div id="edwrap" style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
@@ -1466,6 +1463,7 @@ const V = {
       ${PEMILIK[e.ID] ? `<p style="margin:0 0 4px">👤 Dibuat oleh admin: ${esc(PEMILIK[e.ID])}</p>` : ''}<p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${e.TanggalTutup ? esc(tutupTxt(e)) + (e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : '') : '<i>belum diatur</i>'}</p><p style="margin:0 0 8px">${esc(e.Informasi)}</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
       ${e.Selesai ? `<button class="s g" onclick="openHasil('${e.ID}')">📊 Hasil Event</button>` : '<button class="s" disabled style="opacity:.55;cursor:not-allowed" title="Tersedia setelah event selesai">📊 Hasil Event</button>'}
+      <button class="s g" onclick="openOv('${e.ID}')">📈 Overview</button>
       <button class="s g" onclick="openP('${e.ID}')">Daftar Peserta</button>
       <button class="s g" onclick="openPK('${e.ID}')">Daftar Nama Peserta per Kelas</button>
       <button class="s g" onclick="openAk('${e.ID}')">Hak Akses</button>
@@ -1697,7 +1695,7 @@ const V = {
     $('c').innerHTML = `<div id="edwrap" style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
     <div class="card" style="flex:1 1 520px;min-width:0;margin:0"><h3>Info Kejuaraan</h3><p><i>Event dapat dibuka setelah admin memberi hak akses.</i></p>${ev.length ? ev.map(e => `<div class="evk"><div class="evk-isi">
       <h4 style="margin:0 0 4px">${esc(e.Nama)}</h4><p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}${e.TanggalTutup ? `<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${esc(tutupTxt(e))}${e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : ''}</p>` : ''}${Number(e.BiayaKontingen) > 0 ? `<p style="margin:0 0 4px">💳 Biaya kontingen: ${rp(e.BiayaKontingen)}</p>` : ''}<p style="margin:0 0 8px">${esc(e.Informasi)}</p>
-      ${aksesBtn(e.ID, ak[e.ID], e.Selesai)} <button class="s g" onclick="bukaInfo('${e.ID}')">📢 Info Event${infoEv(D.pengumuman, e.ID).length ? ' (' + infoEv(D.pengumuman, e.ID).length + ')' : ''}</button> ${juaraBtn(e)}
+      ${aksesBtn(e.ID, ak[e.ID], e.Selesai)} <button class="s g" onclick="openOv('${e.ID}')">📈 Overview</button> <button class="s g" onclick="bukaInfo('${e.ID}')">📢 Info Event${infoEv(D.pengumuman, e.ID).length ? ' (' + infoEv(D.pengumuman, e.ID).length + ')' : ''}</button> ${juaraBtn(e)}
       <div id="inf-${e.ID}" style="display:none">${isiInfo(infoEv(D.pengumuman, e.ID))}</div></div>${gbr(e, 'evk-pst')}</div>`).join('') : '<p><i>Belum ada event.</i></p>'}</div>
     </div>`;
     fitEdit();
