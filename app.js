@@ -322,7 +322,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${tombolKontak(e)}</div>
+      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -387,6 +387,22 @@ function pickPoster(inp) {
   rd.readAsDataURL(f);
 }
 async function delPoster() { if (confirm('Hapus poster?')) await run('delPoster', { eventId: EV }, 'Poster dihapus', () => { delete POSTER[EV]; HM = null; return loadPoster(); }); }
+
+/* ---------- Proposal Kegiatan ---------- */
+async function loadProposal() {
+  const id = EV; await ambilHome(); const el = $('prp');
+  if (!el || id !== EV || !HM) return;
+  el.innerHTML = byId(HM.events, id).Proposal ? `✅ Proposal sudah diunggah<br><button class="s g" onclick="bacaProposal('${esc(id)}')">📄 Baca</button> <button class="s" onclick="delProposal()">Hapus</button>` : '<i>Belum ada proposal</i>';
+}
+async function pickProposal(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  inp.value = '';
+  if (!/\.pdf$/i.test(f.name)) return toast('Hanya file PDF yang bisa diunggah', 1);
+  if (f.size > BG_MAX) return toast('Ukuran melebihi 6 MB', 1);
+  await run('saveProposal', { eventId: EV, data: await bacaB64(f) }, 'Proposal disimpan', () => { HM = null; return loadProposal(); });
+}
+async function delProposal() { if (confirm('Hapus proposal?')) await run('delProposal', { eventId: EV }, 'Proposal dihapus', () => { HM = null; return loadProposal(); }); }
+async function bacaProposal(id) { dlFile(await run('publicProposal', { eventId: id })); }
 
 function showAuth() {
   if (T) return keMenu();
@@ -1547,9 +1563,11 @@ const V = {
     <div style="margin-bottom:14px"><b>Logo Kiri</b><div id="lg-kiri" style="min-height:76px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickLogo('kiri',this)"></div>
     <div><b>Logo Kanan</b><div id="lg-kanan" style="min-height:76px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickLogo('kanan',this)"></div>
     <hr><h3>📰 Poster Event</h3><p><i>Tampil di halaman depan (slider dan daftar event).</i></p>
-    <div id="pst" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickPoster(this)"></div>
+    <div id="pst" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickPoster(this)">
+    <hr><h3>📄 Proposal Kegiatan</h3><p><i>File PDF (maks. 6 MB). Bisa dibaca publik dari halaman detail event.</i></p>
+    <div id="prp" style="margin:6px 0"></div><input type="file" accept="application/pdf,.pdf" onchange="pickProposal(this)"></div>
     </div>`;
-    fitEdit(); loadLogos(); loadPoster();
+    fitEdit(); loadLogos(); loadPoster(); loadProposal();
   },
   async admin_akses() {
     const e = byId(D.events || [], EV);
