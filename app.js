@@ -118,6 +118,23 @@ const kopts = arr => '<option value="">-- pilih kelas --</option>' + arr.map(l =
 const byId = (arr, id) => arr.find(x => x.ID === id) || {};
 
 /* Tampilan dashboard statistik: adm=true (admin, lengkap) / false (publik: tanpa biaya & tanpa notifikasi admin) */
+/* Kartu Jadwal Event pada Overview */
+function jadwalCard(id, adm) {
+  const e = byId((adm || R === 'user' ? D.events : HM && HM.events) || [], id);
+  if (!e.ID) return '';
+  const hari = t => Math.round((new Date(t + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const mulai = e.TanggalMulai || '', akhir = e.TanggalSelesai || mulai;
+  const status = e.Selesai ? 'Event selesai' : !mulai ? 'Tanggal belum diatur' : hari(mulai) > 0 ? 'H-' + hari(mulai) : hari(akhir) >= 0 ? 'Sedang berlangsung' : 'Event selesai';
+  const sisa = e.TanggalTutup ? hari(e.TanggalTutup) : null;
+  const daftar = e.Selesai || sisa === null ? '' : sisa < 0 ? 'Pendaftaran ditutup' : sisa === 0 ? 'Pendaftaran ditutup hari ini' : 'Pendaftaran ditutup ' + sisa + ' hari lagi';
+  const hasil = !e.Selesai ? '' : adm ? `<button class="g" onclick="openHasil('${esc(e.ID)}')">📊 Hasil Event</button>` : R === 'user' ? juaraBtn(e) : `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>`;
+  return `<div class="card"><h4 style="margin-top:0">Jadwal Event</h4>
+    <p style="margin:0 0 10px;font:700 34px/1.1 'Barlow Condensed',sans-serif">${status}</p>
+    ${mulai ? `<p style="margin:4px 0">📅 ${tglPanjang(mulai)}${akhir !== mulai ? ' s.d. ' + tglPanjang(akhir) : ''}</p>` : ''}
+    <p style="margin:4px 0">📍 ${esc(e.Lokasi || '-')}</p>
+    ${daftar ? `<p style="margin:4px 0">⏳ ${daftar}</p>` : ''}${hasil}</div>`;
+}
+
 function dashHtml(d, adm) {
     const cur = d.ringkasan.find(e => e.ID === d.eventId) || {};
     const head = `<div class="card"><h3 style="margin:0">📈 Overview · ${esc(cur.Nama || '')}</h3></div>`;
@@ -151,6 +168,7 @@ function dashHtml(d, adm) {
       <div class="card"><h4 style="margin-top:0">Kelas Terisi</h4><div class="bar"><div class="bt" style="height:18px"><i style="width:${pct}%;background:#43a047"></i></div><b style="min-width:44px">${pct}%</b></div>
         <p style="margin:4px 0">${k.kelasTerisi} dari ${k.kelasTotal} kelas memiliki peserta.</p>
         ${d.kelasKosong.length ? `<p style="margin:6px 0 2px"><small>Belum ada peserta:</small></p>${d.kelasKosong.map(x => `<span class="chip">${esc(x)}</span>`).join('')}` : ''}</div>
+      ${jadwalCard(d.eventId, adm)}
       <div class="card"><h4 style="margin-top:0">Tren Pendaftaran (14 hari)</h4>${spark}</div>
       <div class="card"><h4 style="margin-top:0">Atlet per Kontingen</h4>${bars(d.perKontingen, 'n', 'atlet', '#e53935')}${d.kontingenLain ? `<p><small>+${d.kontingenLain} kontingen lainnya</small></p>` : ''}</div>
       <div class="card"><h4 style="margin-top:0">Pendaftaran per Jenis Event & Pertandingan</h4>${bars(d.perJenis, 'n', 'v', '#ef6c00')}</div>
@@ -196,6 +214,7 @@ async function showOverview(id) {
   pubShell('home', `<p><button class="s" onclick="showEvent('${esc(id)}')">← Kembali ke Event</button></p><div id="c"><div class="card"><i>Memuat overview…</i></div></div>`);
   window.scrollTo(0, 0);
   const kotak = $('c');
+  if (!HM) await ambilHome();
   const d = await run('publicDashboard', { eventId: id });
   if (!kotak.isConnected) return;
   kotak.innerHTML = !d ? '<div class="card"><i>Overview gagal dimuat. Muat ulang halaman.</i></div>' : dashHtml(d.eventId === id ? d : { ringkasan: [] }, false);
