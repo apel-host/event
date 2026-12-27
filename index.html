@@ -113,7 +113,7 @@ window.google = { script: { get run() {
   return r;
 } } };
 </script>
-<script src="app.js?v=16" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
+<script src="app.js?v=18" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--aka:#c4162f;--ao:#1746a2;--c:#c4162f;--a:#a81127;--emas:#d4a52c;--bg:#f2f4f8;--t:#172033;--card:#fff;--bd:#e6e9f0;--bd2:#cfd5e1;--mut:#5d667a;--chip:#fbe9ec;--track:#e9ecf3;--sh:0 1px 2px #1720330d,0 8px 24px -12px #17203333}
@@ -415,6 +415,12 @@ header .notif button.semua{text-align:center;border-top:1px solid #ffffff2a}
 @media(max-width:1000px){.baris4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.baris4{grid-template-columns:minmax(0,1fr)}}
 </style>
+<style>
+/* Overview: tiap baris setinggi kartu tertinggi di barisnya */
+.ovr{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.ovr>.baris4{margin:0}
+</style>
+
 
 
 

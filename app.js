@@ -161,6 +161,7 @@ function dashHtml(d, adm) {
       <div class="kpi"><div class="ki" style="color:#ec407a">♀</div><div><div class="kv">${k.putri}</div><div class="kl">Atlet Putri</div></div></div>
       ${adm ? `<div class="kpi"><div class="ki">💰</div><div><div class="kv" style="font-size:18px">${rp(k.biaya)}</div><div class="kl">Total Biaya Pendaftaran</div></div></div>` : ''}
     </div>
+    <div class="ovr">
     <div class="dg">
       ${jadwalCard(d.eventId, adm)}
       <div class="card"><h4 style="margin-top:0">Tren Pendaftaran (7 hari)</h4>${spark}</div>
@@ -180,6 +181,7 @@ function dashHtml(d, adm) {
       <div class="card"><h4 style="margin-top:0">Atlet per Kontingen</h4>${bars(d.perKontingen, 'n', 'atlet', '#e53935')}${d.kontingenLain ? `<p><small>+${d.kontingenLain} kontingen lainnya</small></p>` : ''}</div>
       <div class="card"><h4 style="margin-top:0">5 Kelas Terpopuler</h4>${bars(d.topKelas, 'n', 'v', '#00acc1')}</div>
       <div class="card"><h4 style="margin-top:0">💡 Insight</h4><ul class="ins">${ins.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    </div>
     </div>`;
 }
 
