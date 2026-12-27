@@ -171,7 +171,7 @@ document.addEventListener('keydown', e => {
 });
 function isianBerikut(t) {
   const area = t.closest('.card') || $('m').contains(t) && $('m') || document.body;
-  const tampak = x => !x.disabled && x.getClientRects().length > 0;
+  const tampak = x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length > 0;   // tabIndex -1: kalender tersembunyi
   const isian = [...area.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea')].filter(x => tampak(x) && !x.readOnly);
   const n = isian[isian.indexOf(t) + 1];
   if (n) { n.focus(); if (n.select && n.tagName === 'INPUT') n.select(); return; }
@@ -2072,7 +2072,7 @@ const V = {
     <div><label>Jenis Kelamin</label><select id="aj"><option value="">-- pilih --</option>${['Putra', 'Putri'].map(x => `<option${x === f.JenisKelamin ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
     <div><label>Perguruan/Institusi</label>${pgSelect(f.Perguruan)}</div></div>
     <button onclick="run('${ea ? 'editAtlet' : 'addAtlet'}',{id:'${f.ID || ''}',namaLengkap:v('an'),tempatLahir:v('at'),tanggalLahir:v('ad'),jenisKelamin:v('aj'),perguruan:v('ap')},'Atlet disimpan',()=>go('atlet'))">Simpan</button> <button class="s" onclick="go('atlet')">Tutup</button></div>`;
-    $('c').innerHTML = `<p><button onclick="editAtlet('new')">+ Tambah Atlet</button></p>` + form + `
+    $('c').innerHTML = `<p style="text-align:right"><button onclick="editAtlet('new')">+ Tambah Atlet</button></p>` + form + `
     <div class="card"><h3>Import Atlet dari Excel</h3><p style="margin:0 0 8px"><small>Untuk memasukkan banyak atlet sekaligus: unduh template, isi data atlet, lalu unggah kembali di sini. Data akan diperiksa dulu sebelum disimpan.</small></p>
     <button class="s g" onclick="tplAtlet()">⬇ Unduh Template Excel</button>
     <div style="margin-top:10px"><label>Pilih file Excel (.xlsx / .xls / .csv)</label><input id="impf" type="file" accept=".xlsx,.xls,.csv" onchange="bacaImport(this)"></div><div id="impv"></div></div>
