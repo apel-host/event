@@ -311,7 +311,7 @@ async function showHasilPub(id) {
   ${[['Belum', '⏳ Bagan Sebelum Pertandingan'], ['Sudah', '✅ Bagan Sesudah Pertandingan']].map(([st, jd]) => { const l = (d.bagan || []).filter(x => x.Status === st); return !l.length ? '' : `<div class="card"><h3 style="margin-top:0">${jd}</h3>${l.length ? tbl([['Nama Bagan', 'Nama']], l, x => `<button class="s g" onclick="bacaBagan('${esc(x.ID)}')">📄 Lihat</button>`) : '<p><i>Belum ada bagan.</i></p>'}</div>`; }).join('')}
   <div class="card"><h3 style="margin-top:0">🥋 Daftar Peserta per Kelas</h3>${pk.length ? pk.map((o, i) => { const l = o.l.slice().sort((a, b) => String(a.NamaLengkap).localeCompare(String(b.NamaLengkap))); return `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)} <small style="color:var(--mut)">(${l.length} peserta)</small></h4>${tbl([['No', '', r => r._n], ['Nama Lengkap', 'NamaLengkap'], ['Nama Tim', 'Kontingen'], ['Nama Perguruan', 'Perguruan']], l.map((r, j) => Object.assign({}, r, { _n: j + 1 })))}`; }).join('') : '<p><i>Belum ada peserta.</i></p>'}</div>`;
 }
-async function pdfHasilPub(id) { dlFile(await run('hasilPdfPublik', { eventId: id })); }
+async function pdfHasilPub(id) { unduhHasil(await run('hasilPdfPublik', { eventId: id })); }
 /* Overview (statistik) satu event, halaman publik tanpa login */
 async function showOverview(id) {
   if (!T) setHdr();
@@ -1055,7 +1055,7 @@ function openHasil(id) {
 }
 async function pdfHasil() {
   const r = await run('hasilEvent', { eventId: EV });
-  dlFile(r);
+  unduhHasil(r);
 }
 
 /* ---------- Logo kop PDF (admin) ---------- */
@@ -1238,6 +1238,38 @@ const EXPBTN = `<button class="s g" onclick="exp('pdf')">⬇ PDF</button>`;
 async function exp(fmt) {
   const pm = $('pm'), pk = $('pk');
   const r = await run('exportPeserta', { format: fmt, eventId: ((R === 'user' && tab === 'event') || tab === 'plist') ? EV : '', mode: pm ? pm.value : 'semua', kontingen: pm && pm.value === 'kontingen' && pk ? pk.value : '' });
+  dlFile(r);
+}
+/* ---------- Sampul PDF Hasil Event: poster satu halaman penuh, tanpa catatan kaki ---------- */
+const PDFLIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve();
+  return new Promise((ok, gagal) => {
+    const s = document.createElement('script'); s.src = PDFLIB_URL;
+    s.onload = ok; s.onerror = () => { s.remove(); gagal(new Error('Pustaka PDF gagal dimuat')); };
+    document.head.appendChild(s);
+  });
+}
+async function pasangSampul(b64, poster) {
+  await loadPdfLib();
+  const pdf = await PDFLib.PDFDocument.load(b64);
+  const img = await pdf.embedJpg(poster);
+  // arah halaman sampul mengikuti poster: mendatar = A4 landscape, tegak = A4 portrait
+  const [W, H] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89];
+  // rasio hampir sama dengan A4: penuhi halaman; selain itu tampilkan utuh agar tulisan tidak terpotong
+  const beda = Math.abs(img.width / img.height / (W / H) - 1);
+  const k = (beda < 0.06 ? Math.max : Math.min)(W / img.width, H / img.height);
+  const w = img.width * k, h = img.height * k, hal = pdf.insertPage(0, [W, H]);
+  hal.drawRectangle({ x: 0, y: 0, width: W, height: H, color: PDFLib.rgb(0.02, 0.03, 0.1) });
+  hal.drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+  return pdf.saveAsBase64();
+}
+async function unduhHasil(r) {
+  if (!r) return;
+  if (r.sampul) {
+    try { r.b64 = await pasangSampul(r.b64, r.sampul); }
+    catch (e) { console.error(e); toast('Sampul poster gagal dibuat, PDF diunduh tanpa sampul', 1); }
+  }
   dlFile(r);
 }
 function dlFile(r) {
