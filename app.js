@@ -309,6 +309,12 @@ async function showHome() {
   if (slide.length > 1) HMT = setInterval(() => { if (document.querySelector('.slider:hover')) return; geser(1); }, 5000);
   isiPoster();
 }
+/* Kontak Person: satu tombol, berisi WA Panitia dan WA Admin */
+function tombolKontak(e) {
+  const link = [['Panitia', e.WA], ['Admin', e.WAAdmin]].filter(x => /^\d{8,15}$/.test(x[1] || ''))
+    .map(x => `<a href="https://wa.me/${x[1]}?text=${encodeURIComponent('Halo, saya ingin bertanya tentang ' + e.Nama)}" target="_blank" rel="noopener">💬 WA ${x[0]}</a>`).join('');
+  return link ? ` <details class="kp"><summary>📞 Kontak Person</summary><div>${link}</div></details>` : '';
+}
 async function showEvent(id) {
   if (!HM && !await ambilHome()) return;
   const e = byId(HM.events, id); if (!e.ID) return showHome();
@@ -316,7 +322,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${/^\d{8,15}$/.test(e.WA || '') ? ` <button class="g" onclick="window.open('https://wa.me/${e.WA}?text=' + encodeURIComponent('Halo, saya ingin bertanya tentang ' + this.dataset.ev), '_blank', 'noopener')" data-ev="${esc(e.Nama)}">💬 Kontak Person</button>` : ''}</div>
+      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${tombolKontak(e)}</div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -1046,7 +1052,7 @@ function fitEdit() {
 }
 window.addEventListener('resize', () => { if ($('edwrap')) fitEdit(); });
 async function saveEdit() {
-  await run('editEvent', { id: EV, nama: v('en'), ketuaPanitia: v('eket'), wa: v('ewa'), informasi: v('ei'), lokasi: v('eloc'), tanggalMulai: v('et1'), tanggalSelesai: v('et2'), tanggalTutup: v('et3'), biayaKontingen: v('ebk'), namaBank: v('ebank'), noRek: v('erek'), namaRekening: v('erekn') },
+  await run('editEvent', { id: EV, nama: v('en'), ketuaPanitia: v('eket'), wa: v('ewa'), waAdmin: v('ewad'), informasi: v('ei'), lokasi: v('eloc'), tanggalMulai: v('et1'), tanggalSelesai: v('et2'), tanggalTutup: v('et3'), biayaKontingen: v('ebk'), namaBank: v('ebank'), noRek: v('erek'), namaRekening: v('erekn') },
     'Event diperbarui', async () => { HM = null; await loadPub(); go('event'); });
 }
 function delEv(id) { run('delEvent', { id }, 'Event dihapus', async () => { await loadPub(); go('event'); }); }
@@ -1501,7 +1507,8 @@ const V = {
       <button class="s" onclick="if(confirm('Hapus event beserta jenis, kelompok umur, kelas & peserta?'))delEv('${e.ID}')">Hapus Event</button></div></div>`).join('') : '<p><i>Belum ada event.</i></p>'}</div>
     <div class="card" style="flex:0 1 380px;min-width:280px;margin:0"><h3>Tambah Event</h3><label>Nama Event</label><input id="en">
     <label>Nama Ketua Panitia</label><input id="eket" placeholder="nama lengkap beserta gelar">
-    <label>No. WA Kontak Person (opsional)</label><input id="ewa" type="tel" inputmode="tel" autocomplete="off" placeholder="mis. 081234567890">
+    <div class="grid"><div><label>Kontak Person: WA Panitia (opsional)</label><input id="ewa" type="tel" inputmode="tel" autocomplete="off" placeholder="mis. 081234567890"></div>
+    <div><label>Kontak Person: WA Admin (opsional)</label><input id="ewad" type="tel" inputmode="tel" autocomplete="off" placeholder="mis. 081234567890"></div></div>
     <label>Informasi Kejuaraan</label><textarea id="ei" rows="3"></textarea>
     <label>Lokasi Kegiatan</label><input id="eloc" placeholder="mis. GOR Gianyar">
     <div class="grid"><div><label>Tanggal Pelaksanaan (Mulai)</label>${tglInp('et1')}</div>
@@ -1511,7 +1518,7 @@ const V = {
     <div class="grid"><div><label>Nama Bank</label><input id="ebank" placeholder="mis. BPD Bali"></div>
     <div><label>No. Rekening</label><input id="erek" inputmode="numeric" autocomplete="off" placeholder="mis. 0123456789"></div>
     <div><label>Nama Rekening</label><input id="erekn" placeholder="atas nama"></div></div>
-    <button onclick="act('addEvent',{nama:v('en'),ketuaPanitia:v('eket'),wa:v('ewa'),informasi:v('ei'),lokasi:v('eloc'),tanggalMulai:v('et1'),tanggalSelesai:v('et2'),tanggalTutup:v('et3'),biayaKontingen:v('ebk'),namaBank:v('ebank'),noRek:v('erek'),namaRekening:v('erekn')},'Event ditambahkan')">Simpan</button></div>
+    <button onclick="act('addEvent',{nama:v('en'),ketuaPanitia:v('eket'),wa:v('ewa'),waAdmin:v('ewad'),informasi:v('ei'),lokasi:v('eloc'),tanggalMulai:v('et1'),tanggalSelesai:v('et2'),tanggalTutup:v('et3'),biayaKontingen:v('ebk'),namaBank:v('ebank'),noRek:v('erek'),namaRekening:v('erekn')},'Event ditambahkan')">Simpan</button></div>
     </div>`;
     fitEdit();
   },
@@ -1521,7 +1528,8 @@ const V = {
     <div id="edwrap" style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
     <div class="card" style="flex:1 1 520px;min-width:0;margin:0"><h3>Edit Event</h3><label>Nama Event</label><input id="en" value="${esc(e.Nama)}">
     <label>Nama Ketua Panitia</label><input id="eket" value="${esc(e.KetuaPanitia)}" placeholder="nama lengkap beserta gelar">
-    <label>No. WA Kontak Person (opsional)</label><input id="ewa" type="tel" inputmode="tel" autocomplete="off" placeholder="mis. 081234567890" value="${esc(e.WA || '')}">
+    <div class="grid"><div><label>Kontak Person: WA Panitia (opsional)</label><input id="ewa" type="tel" inputmode="tel" autocomplete="off" placeholder="mis. 081234567890" value="${esc(e.WA || '')}"></div>
+    <div><label>Kontak Person: WA Admin (opsional)</label><input id="ewad" type="tel" inputmode="tel" autocomplete="off" placeholder="mis. 081234567890" value="${esc(e.WAAdmin || '')}"></div></div>
     <label>Informasi Kejuaraan</label><textarea id="ei" rows="3">${esc(e.Informasi)}</textarea>
     <label>Lokasi Kegiatan</label><input id="eloc" value="${esc(e.Lokasi)}" placeholder="mis. GOR Gianyar">
     <div class="grid"><div><label>Tanggal Pelaksanaan (Mulai)</label>${tglInp('et1', e.TanggalMulai)}</div>
