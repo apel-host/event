@@ -1539,6 +1539,40 @@ function medaliHtml(by) {
     <tr><th></th><th>TOTAL</th><th>${sum('Emas')}</th><th>${sum('Perak')}</th><th>${sum('Perunggu')}</th><th>${sum('total')}</th></tr></table></div>
     <p><small>Urutan: jumlah emas, lalu perak, lalu perunggu.</small></p>` : '<p><i>Belum ada data juara.</i></p>';
 }
+/* ---------- Piagam juara ---------- */
+async function buatPiagam(daftar, jarakMm, latar) {
+  await loadPdfLib();
+  const pdf = await PDFLib.PDFDocument.create(), W = 841.89, H = 595.28;
+  const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  const img = latar ? await (latar.png ? pdf.embedPng(latar.data) : pdf.embedJpg(latar.data)) : null;
+  daftar.forEach(d => {
+    const hal = pdf.addPage([W, H]);
+    if (img) hal.drawImage(img, { x: 0, y: 0, width: W, height: H });
+    const atas = jarakMm * 72 / 25.4;
+    [[d.nama, 24, 0], ['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
+      const t = String(teks).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
+      const u = Math.min(uk, uk * (W - 100) / font.widthOfTextAtSize(t, uk));   // diperkecil bila terlalu panjang
+      hal.drawText(t, { x: (W - font.widthOfTextAtSize(t, u)) / 2, y: H - atas - turun, size: u, font: font });
+    });
+  });
+  return pdf.saveAsBase64();
+}
+async function cetakPiagam() {
+  const kid = $('pgk').value, no = { Emas: 1, Perak: 2, Perunggu: 3 };
+  const urut = (D.kelas || []).map(k => k.ID);
+  const daftar = JU.j.filter(j => !kid || j.KelasID === kid)
+    .sort((a, b) => urut.indexOf(a.KelasID) - urut.indexOf(b.KelasID) || no[a.Peringkat] - no[b.Peringkat])
+    .map(j => {
+      const k = byId(D.kelas, j.KelasID), komp = byId(D.jenis || [], k.JenisID).JenisEvent || '';
+      return { nama: String(j.Nama).toUpperCase(), isi: ['Juara ' + no[j.Peringkat], 'Kategori', komp, k.Nama].filter(Boolean).join(' ') };
+    });
+  if (!daftar.length) return toast('Belum ada data juara', 1);
+  const f = $('pgb').files[0], mm = Math.min(170, Math.max(20, Number($('pgy').value) || 90));
+  try {
+    const latar = f ? { png: f.type === 'image/png', data: await f.arrayBuffer() } : null;
+    lihatPdf({ b64: await buatPiagam(daftar, mm, latar), name: 'piagam_juara.pdf', mime: 'application/pdf' }, 'Piagam Juara');
+  } catch (e) { console.error(e); toast('Piagam gagal dibuat: ' + e.message, 1); }
+}
 async function reloadJuara() { JU.j = (await run('listJuara', { eventId: EV })) || []; JU.b = (await run('listBob', { eventId: EV })) || JU.b; renderMedali(); renderJuara(); renderBobJuara(); }
 async function simpanJuara(kid, pr, i) {
   const s = $('js_' + kid + '_' + pr + '_' + i);
@@ -2024,6 +2058,12 @@ const V = {
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><div><label>Rekap berdasarkan</label><select id="jb" style="width:auto" onchange="renderMedali()"><option value="Kontingen">Kontingen</option><option value="Perguruan">Perguruan</option></select></div>
     <button class="s g" style="margin-bottom:10px" onclick="csvMedali()">⬇ CSV</button> <button class="s g" style="margin-bottom:10px" onclick="pdfJuara('medali')">⬇ PDF</button></div>
     <div id="jm"></div></div>
+    <div class="card"><h3 style="margin-top:0">📜 Piagam Juara</h3>
+    <p style="margin:0 0 8px"><small>A4 mendatar, satu halaman per atlet. Tanpa gambar latar, yang dicetak hanya tulisan (untuk kertas piagam yang sudah jadi).</small></p>
+    <div class="grid"><div><label>Kelas</label><select id="pgk"><option value="">Semua kelas</option>${(D.kelas || []).filter(k => k.EventID === EV).map(k => `<option value="${esc(k.ID)}">${esc(k.Nama)}</option>`).join('')}</select></div>
+    <div><label>Jarak nama dari atas (mm)</label><input id="pgy" type="number" min="20" max="170" value="90"></div>
+    <div><label>Gambar latar (opsional)</label><input id="pgb" type="file" accept="image/jpeg,image/png"></div></div>
+    <button onclick="cetakPiagam()">📜 Buat Piagam</button></div>
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>
     <p style="margin:0 0 8px"><small>Pilih atlet untuk Juara 1 (Emas), Juara 2 (Perak) dan Juara 3 (Perunggu, maksimal 2 atlet) di setiap kelas. Hanya atlet yang terdaftar di kelas tersebut yang bisa dipilih.</small></p>
     <div class="grid"><div><label>Cari kelas</label><input id="jq" oninput="renderJuara()" placeholder="ketik nama kelas…"></div>
