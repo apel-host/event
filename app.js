@@ -1041,7 +1041,7 @@ async function reloadBagan() { BG = (await run('listBagan', { eventId: EV })) ||
 function baganCard(st, judul, ico) {
   const e = byId(D.events || [], EV), now = new Date();
   const hariH = !!e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T00:00:00');
-  const boleh = st === 'Belum' ? !(e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T08:00:00')) : hariH;
+  const boleh = st === 'Belum' ? SUP || !(e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T08:00:00')) : hariH;
   return `<div class="card"><h3 style="margin-top:0">${ico} ${judul}</h3>
   ${boleh ? `<div class="grid"><div><label>Nama / keterangan bagan (opsional)</label><input id="bn_${st}" placeholder="mis. Kumite -50Kg Putra"></div>
   <div><label>Pilih file PDF (maks. 6 MB per file, boleh lebih dari satu)</label><input id="bf_${st}" type="file" accept=".pdf,application/pdf" multiple></div></div>
