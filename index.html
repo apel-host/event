@@ -113,7 +113,7 @@ window.google = { script: { get run() {
   return r;
 } } };
 </script>
-<script src="app.js?v=20" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
+<script src="app.js?v=21" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--aka:#c4162f;--ao:#1746a2;--c:#c4162f;--a:#a81127;--emas:#d4a52c;--bg:#f2f4f8;--t:#172033;--card:#fff;--bd:#e6e9f0;--bd2:#cfd5e1;--mut:#5d667a;--chip:#fbe9ec;--track:#e9ecf3;--sh:0 1px 2px #1720330d,0 8px 24px -12px #17203333}
@@ -421,10 +421,10 @@ header .notif button.semua{text-align:center;border-top:1px solid #ffffff2a}
 .ovr>.baris4{margin:0}
 </style>
 <style>
-.kp{display:inline-block;vertical-align:top}
-.kp summary{list-style:none;cursor:pointer;background:#43a047;color:#fff;font-weight:700;border-radius:8px;padding:10px 16px}
+.kp{display:inline-block;position:relative}
+.kp summary{list-style:none;cursor:pointer;background:#43a047;color:#fff;font:600 13.333px/normal Arial,sans-serif;border-radius:10px;padding:8px 14px}
 .kp summary::-webkit-details-marker{display:none}
-.kp>div{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.kp>div{display:flex;flex-direction:column;gap:6px;position:absolute;top:100%;left:0;z-index:30;margin-top:6px;background:var(--card);border-radius:10px;box-shadow:var(--sh)}
 .kp a{display:block;padding:9px 14px;border:1px solid var(--bd);border-radius:8px;color:var(--t);text-decoration:none;white-space:nowrap}
 </style>
 
