@@ -1268,9 +1268,9 @@ async function unduhHasil(r) {
   if (!r) return;
   if (r.sampul) {
     try { r.b64 = await pasangSampul(r.b64, r.sampul); }
-    catch (e) { console.error(e); toast('Sampul poster gagal dibuat, PDF diunduh tanpa sampul', 1); }
+    catch (e) { console.error(e); toast('Sampul poster gagal dibuat, PDF ditampilkan tanpa sampul', 1); }
   }
-  dlFile(r);
+  lihatPdf(r, 'Hasil Event');   // tampilkan dulu; diunduh lewat tombol Unduh di penampil
 }
 function dlFile(r) {
   if (!r) return;
