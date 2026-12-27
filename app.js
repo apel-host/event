@@ -162,6 +162,22 @@ function sibuk(n) {
   }
 }
 window.addEventListener('keydown', e => { if (SIBUK && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); } }, true);
+/* Enter = pindah ke isian berikutnya; di isian terakhir fokus ke tombol simpan (Enter sekali lagi untuk menyimpan) */
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !t.matches('input, select') || /^(button|submit|file|hidden)$/.test(t.type)) return;
+  e.preventDefault();
+  isianBerikut(t);
+});
+function isianBerikut(t) {
+  const area = t.closest('.card') || $('m').contains(t) && $('m') || document.body;
+  const tampak = x => !x.disabled && x.getClientRects().length > 0;
+  const isian = [...area.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea')].filter(x => tampak(x) && !x.readOnly);
+  const n = isian[isian.indexOf(t) + 1];
+  if (n) { n.focus(); if (n.select && n.tagName === 'INPUT') n.select(); return; }
+  const b = [...area.querySelectorAll('button:not(.s):not(.r)')].find(x => tampak(x) && t.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+  if (b) b.focus();
+}
 const API_ENDPOINT = 'https://api.appledesk.my.id';
 const API_GET = ['publicHome', 'publicDashboard', 'publicData', 'publicPoster', 'appLogo', 'hasilPublik', 'hasilPdfPublik'];   // HANYA data publik; aksi lain lewat POST
 
@@ -2072,7 +2088,7 @@ const V = {
     const ak = (aks || []).find(x => x.EventID === EV), tutup = !!e.Tutup && !(ak && ak.BukaLagi === 'Ya');
     $('c').innerHTML = `<p><button class="s" onclick="go('info')">← Kembali ke Info Kejuaraan</button></p>
     <div class="card"><h3>Tambah Peserta</h3>${tutup ? `<p>🔒 <b>Pendaftaran peserta sudah ditutup</b> pada ${esc(tutupTxt(e))}. Untuk menambah peserta, hubungi admin agar akses Anda dibuka kembali.</p>` : atl.length ? `<div class="grid">
-    <div><label>Nama Atlet</label><input id="xaq" autocomplete="off" placeholder="Ketik nama atau perguruan untuk mencari" oninput="dpPilih('');dpCari()" onfocus="dpCari()" onblur="setTimeout(()=>{const b=$('xal');if(b)b.innerHTML=''},200)" onkeydown="if(event.key==='Enter'){event.preventDefault();const o=$('xal').querySelector('[data-id]');if(o){dpPilih(o.dataset.id);this.blur()}}"><input id="xa" type="hidden"><div id="xal" style="max-height:220px;overflow:auto;margin:-6px 0 10px"></div></div>
+    <div><label>Nama Atlet</label><input id="xaq" autocomplete="off" placeholder="Ketik nama atau perguruan untuk mencari" oninput="dpPilih('');dpCari()" onfocus="dpCari()" onblur="setTimeout(()=>{const b=$('xal');if(b)b.innerHTML=''},200)" onkeydown="if(event.key==='Enter'){event.preventDefault();const o=$('xal').querySelector('[data-id]');if(o){dpPilih(o.dataset.id);isianBerikut(this)}}"><input id="xa" type="hidden"><div id="xal" style="max-height:220px;overflow:auto;margin:-6px 0 10px"></div></div>
     <div><label>Tinggi Badan (cm)</label><input id="xh" type="number"></div>
     <div><label>Berat Badan (kg)</label><input id="xb" type="number" step="0.1" oninput="dpCocok()"></div></div>
     <div id="xinfo" class="alert" style="margin:0 0 10px">Pilih atlet untuk melihat kelas yang cocok.</div><div id="xkl"></div>
