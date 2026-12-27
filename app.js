@@ -142,9 +142,9 @@ function dashHtml(d, adm) {
     const k = d.kpi, tot = k.putra + k.putri, pp = tot ? Math.round(k.putra / tot * 100) : 0;
     const pct = k.kelasTotal ? Math.round(k.kelasTerisi / k.kelasTotal * 100) : 0;
     const bars = (arr, a, b, col) => { const mx = Math.max(1, ...arr.map(x => x[b])); return arr.length ? arr.map(x => `<div class="bar"><span class="bl" title="${esc(x[a])}">${esc(x[a])}</span><div class="bt"><i style="width:${Math.max(4, x[b] / mx * 100)}%;background:${col}"></i></div><b>${x[b]}</b></div>`).join('') : '<p><i>Belum ada data.</i></p>'; };
-    const mxh = Math.max(1, ...d.harian.map(x => x.v));
-    const spark = `<svg viewBox="0 0 280 70" width="100%" height="70">${d.harian.map((x, i) => { const h = x.v ? Math.max(3, x.v / mxh * 58) : 1; return `<rect x="${i * 20 + 2}" y="${64 - h}" width="16" height="${h}" rx="2" style="fill:${x.v ? 'var(--c)' : 'var(--track)'}"><title>${x.t}: ${x.v} pendaftaran</title></rect>`; }).join('')}</svg>`;
-    const w7 = d.harian.slice(-7).reduce((a, x) => a + x.v, 0), peak = d.harian.reduce((a, x) => x.v > a.v ? x : a, { v: 0 });
+    const h7 = d.harian.slice(-7), mxh = Math.max(1, ...h7.map(x => x.v));
+    const spark = `<svg viewBox="0 0 280 70" width="100%" height="70">${h7.map((x, i) => { const h = x.v ? Math.max(3, x.v / mxh * 58) : 1; return `<rect x="${i * 40 + 2}" y="${64 - h}" width="16" height="${h}" rx="2" style="fill:${x.v ? 'var(--c)' : 'var(--track)'}"><title>${x.t}: ${x.v} pendaftaran</title></rect>`; }).join('')}</svg>`;
+    const w7 = d.harian.slice(-7).reduce((a, x) => a + x.v, 0), peak = h7.reduce((a, x) => x.v > a.v ? x : a, { v: 0 });
     const ins = [];
     if (d.perKontingen[0]) ins.push(`Kontingen terbesar: <b>${esc(d.perKontingen[0].n)}</b> (${d.perKontingen[0].atlet} atlet, ${d.perKontingen[0].kelas} kelas).`);
     if (tot) ins.push(`Perbandingan atlet Putra : Putri = <b>${k.putra} : ${k.putri}</b>.`);
@@ -169,12 +169,16 @@ function dashHtml(d, adm) {
         <p style="margin:4px 0">${k.kelasTerisi} dari ${k.kelasTotal} kelas memiliki peserta.</p>
         ${d.kelasKosong.length ? `<p style="margin:6px 0 2px"><small>Belum ada peserta:</small></p>${d.kelasKosong.map(x => `<span class="chip">${esc(x)}</span>`).join('')}` : ''}</div>
       ${jadwalCard(d.eventId, adm)}
-      <div class="card"><h4 style="margin-top:0">Tren Pendaftaran (14 hari)</h4>${spark}</div>
-      <div class="card"><h4 style="margin-top:0">Atlet per Kontingen</h4>${bars(d.perKontingen, 'n', 'atlet', '#e53935')}${d.kontingenLain ? `<p><small>+${d.kontingenLain} kontingen lainnya</small></p>` : ''}</div>
+    </div>
+    <div class="baris4">
+      <div class="card"><h4 style="margin-top:0">Tren Pendaftaran (7 hari)</h4>${spark}</div>
       <div class="card"><h4 style="margin-top:0">Pendaftaran per Jenis Event & Pertandingan</h4>${bars(d.perJenis, 'n', 'v', '#ef6c00')}</div>
-      <div class="card"><h4 style="margin-top:0">Pendaftaran per Kelompok Umur</h4>${bars(d.perUmur, 'n', 'v', '#8e24aa')}</div>
-      <div class="card"><h4 style="margin-top:0">5 Kelas Terpopuler</h4>${bars(d.topKelas, 'n', 'v', '#00acc1')}</div>
       <div class="card"><h4 style="margin-top:0">5 Perguruan Terbanyak</h4>${bars(d.perguruan, 'n', 'v', '#7cb342')}</div>
+      <div class="card"><h4 style="margin-top:0">Pendaftaran per Kelompok Umur</h4>${bars(d.perUmur, 'n', 'v', '#8e24aa')}</div>
+    </div>
+    <div class="dg">
+      <div class="card"><h4 style="margin-top:0">Atlet per Kontingen</h4>${bars(d.perKontingen, 'n', 'atlet', '#e53935')}${d.kontingenLain ? `<p><small>+${d.kontingenLain} kontingen lainnya</small></p>` : ''}</div>
+      <div class="card"><h4 style="margin-top:0">5 Kelas Terpopuler</h4>${bars(d.topKelas, 'n', 'v', '#00acc1')}</div>
       <div class="card"><h4 style="margin-top:0">💡 Insight</h4><ul class="ins">${ins.map(x => `<li>${x}</li>`).join('')}</ul></div>
     </div>`;
 }

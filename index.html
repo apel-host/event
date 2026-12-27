@@ -113,7 +113,7 @@ window.google = { script: { get run() {
   return r;
 } } };
 </script>
-<script src="app.js?v=14" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
+<script src="app.js?v=15" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--aka:#c4162f;--ao:#1746a2;--c:#c4162f;--a:#a81127;--emas:#d4a52c;--bg:#f2f4f8;--t:#172033;--card:#fff;--bd:#e6e9f0;--bd2:#cfd5e1;--mut:#5d667a;--chip:#fbe9ec;--track:#e9ecf3;--sh:0 1px 2px #1720330d,0 8px 24px -12px #17203333}
@@ -405,6 +405,16 @@ header .notif button.semua{text-align:center;border-top:1px solid #ffffff2a}
 .pgrid:not(.satu) .dtimg{position:absolute;inset:0;aspect-ratio:auto}
 @media(max-width:800px){.pgrid:not(.satu):has(.dtimg){grid-template-columns:minmax(0,1fr)}.pgrid:not(.satu) .dtimg{position:static}.pgrid:not(.satu) .dtimg img{height:auto}.pgrid:not(.satu) .dtimg:not(:has(img)){aspect-ratio:16/9}}
 </style>
+<style>
+/* tren, jenis, perguruan, kelompok umur dalam satu baris */
+.baris4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}
+.baris4 .card{margin:0}
+.baris4 .card.lebar{grid-column:auto}
+.baris4 .grafik text{font-size:26px}
+@media(max-width:1000px){.baris4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.baris4{grid-template-columns:minmax(0,1fr)}}
+</style>
+
 
 
 </body></html>
