@@ -918,8 +918,15 @@ async function showPesertaPub(id) {
   const kotak = $('c');
   const d = await run('pesertaPublik', { eventId: id });
   if (!d || !kotak.isConnected) return;
-  const g = {}; d.forEach(x => (g[x.Kelas] = g[x.Kelas] || []).push(x));
   const e = byId((HM && HM.events) || [], id);
+  if (!Array.isArray(d)) {   // sebelum hari H: rekap saja
+    kotak.innerHTML = `<p><button class="s" onclick="showEvent('${esc(id)}')">← Kembali</button></p><div class="card"><h3 style="margin-top:0">👥 Daftar Peserta · ${esc(e.Nama || '')}</h3><p>${d.total} pendaftaran kelas · ${d.kontingen.length} kontingen<br><small>Nama peserta ditampilkan mulai hari H.</small></p></div>
+      <div class="card"><h4 style="margin-top:0">Jumlah Peserta per Kelas</h4>${tbl([['No', 'No'], ['Kelas', 'Kelas'], ['Jumlah', 'Jumlah']], d.rekap.map((x, i) => Object.assign({ No: i + 1 }, x)))}</div>
+      <div class="card"><h4 style="margin-top:0">Daftar Nama Kontingen</h4>${tbl([['No', 'No'], ['Kontingen', 'Kontingen']], d.kontingen.map((k, i) => ({ No: i + 1, Kontingen: k })))}</div>`;
+    window.scrollTo(0, 0);
+    return;
+  }
+  const g = {}; d.forEach(x => (g[x.Kelas] = g[x.Kelas] || []).push(x));
   kotak.innerHTML = `<p><button class="s" onclick="showEvent('${esc(id)}')">← Kembali</button></p><div class="card"><h3 style="margin-top:0">👥 Daftar Peserta · ${esc(e.Nama || '')}</h3><p>${d.length ? d.length + ' pendaftaran kelas' : 'Belum ada peserta.'}</p></div>` +
     Object.keys(g).sort((a, b) => a.localeCompare(b, 'id')).map((k, i) => `<div class="card"><h4 style="margin-top:0">${i + 1}. ${esc(k)} <small style="color:var(--mut)">(${g[k].length} peserta)</small></h4>${tbl([['No', 'No'], ['Nama Lengkap', 'Nama'], ['Kontingen', 'Kontingen'], ['Perguruan', 'Perguruan']],
       g[k].sort((a, b) => String(a.Nama).localeCompare(String(b.Nama))).map((x, j) => Object.assign({ No: j + 1 }, x)))}</div>`).join('');
