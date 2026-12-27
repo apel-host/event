@@ -82,7 +82,7 @@ function sibuk(n) {
   }
 }
 window.addEventListener('keydown', e => { if (SIBUK && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); } }, true);
-const API_ENDPOINT = 'https://appledesk.my.id';
+const API_ENDPOINT = 'https://api.appledesk.my.id';
 async function api(a, p) {
   const kunci = API_LATAR.indexOf(a) < 0;
   if (kunci) sibuk(1);
