@@ -83,7 +83,7 @@ function sibuk(n) {
 }
 window.addEventListener('keydown', e => { if (SIBUK && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); } }, true);
 const API_ENDPOINT = 'https://api.appledesk.my.id';
-const API_GET = ['publicHome', 'publicDashboard', 'publicData', 'publicPoster', 'appLogo', 'hasilPublik', 'hasilPdfPublik', 'me', 'eventSaya', 'getProfile', 'listAkses', 'myAkses', 'listBagan', 'getBagan', 'getLogo', 'getBukti', 'listBob', 'allPeserta', 'listJuara', 'myAtlet', 'myPeserta', 'notif', 'kontak'];
+const API_GET = ['publicHome', 'publicDashboard', 'publicData', 'publicPoster', 'appLogo', 'hasilPublik', 'hasilPdfPublik'];   // HANYA data publik; aksi lain lewat POST
 
 async function api(a, p) {
   const kunci = API_LATAR.indexOf(a) < 0;
@@ -91,7 +91,7 @@ async function api(a, p) {
   try {
     const pakaiGet = API_GET.indexOf(a) >= 0;
     const url = pakaiGet
-      ? API_ENDPOINT + '?' + new URLSearchParams({ action: a, token: T || '', payload: JSON.stringify(p || {}) }).toString()
+      ? API_ENDPOINT + '?' + new URLSearchParams({ action: a, payload: JSON.stringify(p || {}) }).toString()
       : API_ENDPOINT;
     const opt = pakaiGet
       ? { method: 'GET' }
