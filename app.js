@@ -1139,7 +1139,9 @@ const MEDALI = [['Emas', '🥇', 'Juara 1 (Emas)', 1], ['Perak', '🥈', 'Juara 
 function kelasEv() { return (D.kelas || []).filter(k => k.EventID === EV).sort((x, y) => klabel(x).localeCompare(klabel(y), 'id')); }
 function renderJuara() {
   const q = ($('jq') ? $('jq').value : '').trim().toLowerCase(), kt = $('jk') ? $('jk').value : '';
-  const ks = kelasEv().filter(k => (!kt || k.KategoriID === kt) && (!q || klabel(k).toLowerCase().indexOf(q) >= 0));
+  const jg = $('jg') ? $('jg').value : '', jt = $('jt') ? $('jt').value : '';
+  const jenisTanding = k => k.Match || (/kumite/i.test(k.Nama) ? 'Kumite' : /kata/i.test(k.Nama) ? 'Kata' : '');
+  const ks = kelasEv().filter(k => (!kt || k.KategoriID === kt) && (!jg || k.JenisKelamin === jg) && (!jt || jenisTanding(k) === jt) && (!q || klabel(k).toLowerCase().indexOf(q) >= 0));
   if (R !== 'admin') {   // tampilan user: hanya baca
     const ord = { Emas: 1, Perak: 2, Perunggu: 3 }, ico = { Emas: '🥇', Perak: '🥈', Perunggu: '🥉' }, sh = ks.filter(k => JU.j.some(j => j.KelasID === k.ID));
     $('jl').innerHTML = sh.length ? sh.map((k, i) => `<div class="card"><h4 style="margin:0 0 6px">${i + 1}. ${esc(klabel(k))}</h4><div class="tw"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${JU.j.filter(j => j.KelasID === k.ID).sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div></div>`).join('') : '<div class="card"><i>Belum ada juara untuk ditampilkan.</i></div>';
@@ -1769,7 +1771,9 @@ const V = {
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>
     <p style="margin:0 0 8px"><small>Pilih atlet untuk Juara 1 (Emas), Juara 2 (Perak) dan Juara 3 (Perunggu, maksimal 2 atlet) di setiap kelas. Hanya atlet yang terdaftar di kelas tersebut yang bisa dipilih.</small></p>
     <div class="grid"><div><label>Cari kelas</label><input id="jq" oninput="renderJuara()" placeholder="ketik nama kelas…"></div>
-    <div><label>Kelompok Umur</label><select id="jk" onchange="renderJuara()">${opts(kat, 'ID', 'Nama', 'Semua kelompok umur')}</select></div></div>
+    <div><label>Kelompok Umur</label><select id="jk" onchange="renderJuara()">${opts(kat, 'ID', 'Nama', 'Semua kelompok umur')}</select></div>
+    <div><label>Putra / Putri</label><select id="jg" onchange="renderJuara()"><option value="">Semua</option><option>Putra</option><option>Putri</option></select></div>
+    <div><label>Kumite / Kata</label><select id="jt" onchange="renderJuara()"><option value="">Semua</option><option>Kumite</option><option>Kata</option></select></div></div>
     <button class="s g" onclick="csvJuara()">⬇ CSV Daftar Juara</button> <button class="s g" onclick="pdfJuara('juara')">⬇ PDF Daftar Juara</button></div>
     <div id="jl"></div><div id="jbob"></div>`;
     renderMedali(); renderJuara(); renderBobJuara();
@@ -1871,7 +1875,9 @@ const V = {
     <div id="jm"></div></div>
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>
     <div class="grid"><div><label>Cari kelas</label><input id="jq" oninput="renderJuara()" placeholder="ketik nama kelas…"></div>
-    <div><label>Kelompok Umur</label><select id="jk" onchange="renderJuara()">${opts(kat, 'ID', 'Nama', 'Semua kelompok umur')}</select></div></div>
+    <div><label>Kelompok Umur</label><select id="jk" onchange="renderJuara()">${opts(kat, 'ID', 'Nama', 'Semua kelompok umur')}</select></div>
+    <div><label>Putra / Putri</label><select id="jg" onchange="renderJuara()"><option value="">Semua</option><option>Putra</option><option>Putri</option></select></div>
+    <div><label>Kumite / Kata</label><select id="jt" onchange="renderJuara()"><option value="">Semua</option><option>Kumite</option><option>Kata</option></select></div></div>
     <button class="s g" onclick="pdfJuara('juara')">⬇ PDF Daftar Juara</button></div>
     <div id="jl"></div><div id="jbob"></div>`;
     renderMedali(); renderJuara(); renderBobJuara();
