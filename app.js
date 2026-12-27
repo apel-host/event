@@ -255,6 +255,7 @@ function dashHtml(d, adm) {
       <div class="kpi"><div class="ki">📋</div><div><div class="kv">${k.pendaftaran}</div><div class="kl">Pendaftaran Kelas</div></div></div>
       <div class="kpi"><div class="ki" style="color:#1e88e5">♂</div><div><div class="kv">${k.putra}</div><div class="kl">Atlet Putra</div></div></div>
       <div class="kpi"><div class="ki" style="color:#ec407a">♀</div><div><div class="kv">${k.putri}</div><div class="kl">Atlet Putri</div></div></div>
+      <div class="kpi"><div class="ki">🏯</div><div><div class="kv">${k.perguruan || 0}</div><div class="kl">Perguruan</div></div></div>
       ${adm ? `<div class="kpi"><div class="ki">💰</div><div><div class="kv" style="font-size:18px">${rp(k.biaya)}</div><div class="kl">Total Biaya Pendaftaran</div></div></div>` : ''}
     </div>
     <div class="ovr">
@@ -1286,15 +1287,13 @@ async function pasangSampul(b64, r) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.load(b64);
   const [W, H] = [595.28, 841.89];   // A4 portrait
-  // Halaman 1: sampul yang diunggah; dibiarkan kosong bila belum ada
-  const depan = pdf.insertPage(0, [W, H]);
+  // Halaman 1: sampul yang diunggah (tanpa tulisan); bila belum ada, halaman judul otomatis
   if (r.sampul) {
-    const img = await pdf.embedJpg(r.sampul);
+    const depan = pdf.insertPage(0, [W, H]), img = await pdf.embedJpg(r.sampul);
     const beda = Math.abs(img.width / img.height / (W / H) - 1);
     const k = (beda < 0.06 ? Math.max : Math.min)(W / img.width, H / img.height);
     depan.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
-  }
-  if (r.judul) await halamanJudul(pdf, pdf.insertPage(1, [W, H]), r.judul);
+  } else if (r.judul) await halamanJudul(pdf, pdf.insertPage(0, [W, H]), r.judul);
   return pdf.saveAsBase64();
 }
 /** Halaman judul: nama event, logo, tanggal, dan tempat. */
@@ -1326,10 +1325,37 @@ async function halamanJudul(pdf, hal, j) {
   if (a) atas = tulis(b && b !== a ? a + ' s/d ' + b : a, atas, 13) + 7;
   if (j.lokasi) tulis(j.lokasi, atas, 13);
 }
+/** Menempel file bagan di akhir PDF apa adanya: ukuran dan orientasi mengikuti file yang diunggah. */
+async function pasangBagan(b64, daftar, pub) {
+  await loadPdfLib();
+  const pdf = await PDFLib.PDFDocument.load(b64), gagal = [];
+  for (const [i, x] of daftar.entries()) {
+    try {
+      toast('Memuat bagan… ' + (i + 1) + '/' + daftar.length);
+      const f = await api(pub ? 'publicBagan' : 'getBagan', { id: x.id });
+      if (f.mime === 'application/pdf') {
+        const asal = await PDFLib.PDFDocument.load(f.b64);
+        (await pdf.copyPages(asal, asal.getPageIndices())).forEach(h => pdf.addPage(h));
+      } else {   // bagan lama berupa gambar
+        const img = await (f.mime === 'image/png' ? pdf.embedPng(f.b64) : pdf.embedJpg(f.b64));
+        const [W, H] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89];
+        const k = Math.min(W / img.width, H / img.height);
+        pdf.addPage([W, H]).drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+      }
+    } catch (e) { console.error(e); gagal.push(x.nama); }
+  }
+  if (gagal.length) toast('Bagan gagal dimuat: ' + gagal.join(', '), 1);
+  else toast('Bagan selesai dimuat');
+  return pdf.saveAsBase64();
+}
 async function unduhHasil(r) {
   if (!r) return;
   try { r.b64 = await pasangSampul(r.b64, r); }
   catch (e) { console.error(e); toast('Sampul gagal dibuat, PDF ditampilkan tanpa sampul', 1); }
+  if (r.bagan && r.bagan.length) {
+    try { r.b64 = await pasangBagan(r.b64, r.bagan, r.pub); }
+    catch (e) { console.error(e); toast('Bagan gagal digabungkan: ' + e.message, 1); }
+  }
   lihatPdf(r, 'Hasil Event');   // tampilkan dulu; diunduh lewat tombol Unduh di penampil
 }
 function dlFile(r) {
@@ -2017,7 +2043,7 @@ const V = {
     <div><b>Logo Kanan</b><div id="lg-kanan" style="min-height:76px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickLogo('kanan',this)"></div>
     <hr><h3>📰 Poster Event</h3><p><i>Tampil di halaman depan (slider dan daftar event).</i></p>
     <div id="pst" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickPoster(this)">
-    <hr><h3>📕 Sampul PDF Hasil Event</h3><p><i>Halaman depan PDF, sebaiknya gambar tegak ukuran A4 (2480 × 3508 px). Jika kosong, halaman depan dibiarkan kosong.</i></p>
+    <hr><h3>📕 Sampul PDF Hasil Event</h3><p><i>Halaman depan PDF, sebaiknya gambar tegak ukuran A4 (2480 × 3508 px). Jika diunggah, sampul menggantikan halaman judul otomatis.</i></p>
     <div id="smp" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickSampul(this)">
     <hr><h3>📄 Proposal Kegiatan</h3><p><i>File PDF (maks. 6 MB). Bisa dibaca publik dari halaman detail event.</i></p>
     <div id="prp" style="margin:6px 0"></div><input type="file" accept="application/pdf,.pdf" onchange="pickProposal(this)"></div>

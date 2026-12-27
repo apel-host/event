@@ -135,7 +135,7 @@ window.google = { script: { get run() {
   return r;
 } } };
 </script>
-<script src="app.js?v=55" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
+<script src="app.js?v=57" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--aka:#c4162f;--ao:#1746a2;--c:#c4162f;--a:#a81127;--emas:#d4a52c;--bg:#f2f4f8;--t:#172033;--card:#fff;--bd:#e6e9f0;--bd2:#cfd5e1;--mut:#5d667a;--chip:#fbe9ec;--track:#e9ecf3;--sh:0 1px 2px #1720330d,0 8px 24px -12px #17203333}
@@ -454,6 +454,8 @@ header .notif button.semua{text-align:center;border-top:1px solid #ffffff2a}
 .pdfb{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--card);color:var(--t)}
 .pdfi{flex:1;overflow:auto;padding:12px;text-align:center;color:#fff}
 .pdfi canvas{display:block;margin:0 auto 12px;background:#fff}
+/* komputer: semua kartu ringkasan sebaris */
+@media (min-width:1000px){.kpis{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}.kpis .kpi{min-width:0;padding:12px 10px;gap:8px}.kpis .ki{width:36px;height:36px;font-size:20px}}
 </style>
 
 
