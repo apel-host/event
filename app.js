@@ -1147,14 +1147,21 @@ function renderJuara() {
     $('jl').innerHTML = sh.length ? sh.map((k, i) => `<div class="card"><h4 style="margin:0 0 6px">${i + 1}. ${esc(klabel(k))}</h4><div class="tw"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${JU.j.filter(j => j.KelasID === k.ID).sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div></div>`).join('') : '<div class="card"><i>Belum ada juara untuk ditampilkan.</i></div>';
     return;
   }
-  const ada = ks.filter(k => JU.p.some(x => x.KelasID === k.ID));
-  const kosong = ks.length - ada.length;
+  // status dihitung dari juara yang sudah tersimpan; "lengkap" = terisi sebanyak slot, atau sebanyak peserta bila kurang dari 4
+  const st = $('js') ? $('js').value : '';
+  const status = k => {
+    const isi = JU.j.filter(j => j.KelasID === k.ID).length, perlu = Math.min(SLOT_JUARA.length, JU.p.filter(x => x.KelasID === k.ID).length);
+    return !isi ? 'belum' : isi < perlu ? 'sebagian' : 'sudah';
+  };
+  const berpeserta = ks.filter(k => JU.p.some(x => x.KelasID === k.ID));
+  const ada = berpeserta.filter(k => !st || status(k) === st);
+  const kosong = ks.length - berpeserta.length;
   $('jl').innerHTML = (ada.length ? '<p><button class="g" onclick="simpanSemua()">💾 Simpan Semua Kelas</button></p>' : '') + ada.map(k => {
     const pil = Object.keys(pilihanJuara(k.ID)), val = isiJuara(k.ID), id = esc(k.ID);
     const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td><input list="dl_${id}_${i}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"><datalist id="dl_${id}_${i}">${opsiJuara(k.ID, i)}</datalist></td></tr>`).join('');
     return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button> <button class="s" onclick="batalKelas('${id}')">Batal</button></td></tr>${rows}</table></div>
       <button class="s g" onclick="tplJuara('${id}')">⬇ Template Excel</button> <button class="s g" onclick="$('up_${id}').click()">📥 Unggah Juara</button><input id="up_${id}" type="file" accept=".xlsx,.xls" style="display:none" onchange="impJuara('${id}',this)"></div>`;
-  }).join('') + (ada.length ? '' : '<div class="card"><i>Belum ada kelas yang memiliki peserta.</i></div>')
+  }).join('') + (ada.length ? '' : '<div class="card"><i>' + (berpeserta.length ? 'Tidak ada kelas dengan status ini.' : 'Belum ada kelas yang memiliki peserta.') + '</i></div>')
     + (kosong ? `<p><small>${kosong} kelas tanpa peserta tidak ditampilkan.</small></p>` : '');
 }
 /* ---------- Isi juara per kelas: cari nama, sekali simpan, atau unggah Excel ---------- */
@@ -1811,7 +1818,8 @@ const V = {
     <div class="grid"><div><label>Cari kelas</label><input id="jq" oninput="renderJuara()" placeholder="ketik nama kelas…"></div>
     <div><label>Kelompok Umur</label><select id="jk" onchange="renderJuara()">${opts(kat, 'ID', 'Nama', 'Semua kelompok umur')}</select></div>
     <div><label>Putra / Putri</label><select id="jg" onchange="renderJuara()"><option value="">Semua</option><option>Putra</option><option>Putri</option></select></div>
-    <div><label>Kumite / Kata</label><select id="jt" onchange="renderJuara()"><option value="">Semua</option><option>Kumite</option><option>Kata</option></select></div></div>
+    <div><label>Kumite / Kata</label><select id="jt" onchange="renderJuara()"><option value="">Semua</option><option>Kumite</option><option>Kata</option></select></div>
+    <div><label>Status Juara</label><select id="js" onchange="renderJuara()"><option value="">Semua</option><option value="belum">Belum diisi</option><option value="sebagian">Belum lengkap</option><option value="sudah">Sudah lengkap</option></select></div></div>
     <button class="s g" onclick="csvJuara()">⬇ CSV Daftar Juara</button> <button class="s g" onclick="pdfJuara('juara')">⬇ PDF Daftar Juara</button></div>
     <div id="jl"></div><div id="jbob"></div>`;
     renderMedali(); renderJuara(); renderBobJuara();
