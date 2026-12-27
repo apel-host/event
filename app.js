@@ -411,7 +411,8 @@ async function showHome() {
 }
 /* Kontak Person: satu tombol, berisi WA Panitia dan WA Admin */
 function tombolKontak(e) {
-  const link = [['Panitia', e.WA], ['Admin', e.WAAdmin]].filter(x => /^\d{8,15}$/.test(x[1] || ''))
+  const link = [['Panitia', e.WA], ['Admin', e.Selesai ? '' : e.WAAdmin]].filter(   // event selesai: hanya kontak panitia
+    x => /^\d{8,15}$/.test(x[1] || ''))
     .map(x => `<a href="https://wa.me/${x[1]}?text=${encodeURIComponent('Halo, saya ingin bertanya tentang ' + e.Nama)}" target="_blank" rel="noopener">💬 WA ${x[0]}</a>`).join('');
   return link ? ` <details class="kp"><summary>📞 Kontak Person</summary><div>${link}</div></details>` : '';
 }
