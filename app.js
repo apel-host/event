@@ -428,7 +428,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${batasDaftar(e) ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(batasDaftar(e)) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      <div class="tbar">${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : DAFTAR_TUTUP ? 'Login' : 'Daftar / Login'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div></div>
+      <div class="tbar">${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : DAFTAR_TUTUP ? 'Login' : 'Daftar / Login'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button>${!e.Selesai && e.BaganPra ? ` <button class="g" onclick="lihatBaganEvent('${esc(e.ID)}')">🗂️ Bagan</button>` : ''} <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div></div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -1336,7 +1336,7 @@ async function halamanJudul(pdf, hal, j) {
 /** Menempel file bagan di akhir PDF apa adanya: ukuran dan orientasi mengikuti file yang diunggah. */
 async function pasangBagan(b64, daftar, pub) {
   await loadPdfLib();
-  const pdf = await PDFLib.PDFDocument.load(b64), gagal = [];
+  const pdf = b64 ? await PDFLib.PDFDocument.load(b64) : await PDFLib.PDFDocument.create(), gagal = [];
   for (const [i, x] of daftar.entries()) {
     try {
       toast('Memuat bagan… ' + (i + 1) + '/' + daftar.length);
@@ -1355,6 +1355,15 @@ async function pasangBagan(b64, daftar, pub) {
   if (gagal.length) toast('Bagan gagal dimuat: ' + gagal.join(', '), 1);
   else toast('Bagan selesai dimuat');
   return pdf.saveAsBase64();
+}
+/** Tombol Bagan di event aktif: semua bagan "Sebelum Dipertandingkan" dalam satu penampil. */
+async function lihatBaganEvent(id) {
+  const e = byId((HM && HM.events) || [], id);
+  if (!e.BaganPra) return;
+  try {
+    const b64 = await pasangBagan(null, e.BaganPra, true);
+    lihatPdf({ b64, name: 'bagan_' + String(e.Nama).replace(/[^\w-]+/g, '_') + '.pdf', mime: 'application/pdf' }, 'Bagan Pertandingan');
+  } catch (err) { console.error(err); toast('Bagan gagal dibuka: ' + err.message, 1); }
 }
 async function unduhHasil(r) {
   if (!r) return;
