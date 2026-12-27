@@ -1287,13 +1287,14 @@ async function pasangSampul(b64, r) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.load(b64);
   const [W, H] = [595.28, 841.89];   // A4 portrait
-  // Halaman 1: sampul yang diunggah (tanpa tulisan); bila belum ada, halaman judul otomatis
+  // Sampul (bila diunggah) di halaman 1, lalu halaman judul; tanpa sampul, halaman judul menjadi halaman 1
   if (r.sampul) {
     const depan = pdf.insertPage(0, [W, H]), img = await pdf.embedJpg(r.sampul);
     const beda = Math.abs(img.width / img.height / (W / H) - 1);
     const k = (beda < 0.06 ? Math.max : Math.min)(W / img.width, H / img.height);
     depan.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
-  } else if (r.judul) await halamanJudul(pdf, pdf.insertPage(0, [W, H]), r.judul);
+  }
+  if (r.judul) await halamanJudul(pdf, pdf.insertPage(r.sampul ? 1 : 0, [W, H]), r.judul);
   return pdf.saveAsBase64();
 }
 /** Halaman judul: nama event, logo, tanggal, dan tempat. */
@@ -2043,7 +2044,7 @@ const V = {
     <div><b>Logo Kanan</b><div id="lg-kanan" style="min-height:76px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickLogo('kanan',this)"></div>
     <hr><h3>📰 Poster Event</h3><p><i>Tampil di halaman depan (slider dan daftar event).</i></p>
     <div id="pst" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickPoster(this)">
-    <hr><h3>📕 Sampul PDF Hasil Event</h3><p><i>Halaman depan PDF, sebaiknya gambar tegak ukuran A4 (2480 × 3508 px). Jika diunggah, sampul menggantikan halaman judul otomatis.</i></p>
+    <hr><h3>📕 Sampul PDF Hasil Event</h3><p><i>Halaman depan PDF, sebaiknya gambar tegak ukuran A4 (2480 × 3508 px). Halaman judul otomatis dibuat setelah sampul; tanpa sampul, halaman judul menjadi halaman depan.</i></p>
     <div id="smp" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickSampul(this)">
     <hr><h3>📄 Proposal Kegiatan</h3><p><i>File PDF (maks. 6 MB). Bisa dibaca publik dari halaman detail event.</i></p>
     <div id="prp" style="margin:6px 0"></div><input type="file" accept="application/pdf,.pdf" onchange="pickProposal(this)"></div>
