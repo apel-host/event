@@ -57,7 +57,14 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const fTgl = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? `${+m[3]} ${BLN[+m[2] - 1]} ${m[1]}` : '-'; };
 const lokHtml = (e, mb) => e.Lokasi ? `<p style="margin:0 0 ${mb || 4}px">📍 Lokasi: ${esc(e.Lokasi)}</p>` : '';
-const tutupTxt = e => e.TanggalTutup ? fTgl(e.TanggalTutup) : '';
+/* Hari terakhir pendaftaran: H-2 (mulai H-1 ditutup), atau TanggalTutup jika lebih awal. Harus sama dengan batasDaftar_ di Code.gs */
+const batasDaftar = e => {
+  const tutup = String(e.TanggalTutup || ''), mulai = String(e.TanggalMulai || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(mulai)) return tutup;
+  const h2 = new Date(Date.parse(mulai + 'T00:00:00Z') - 2 * 864e5).toISOString().slice(0, 10);
+  return tutup && tutup < h2 ? tutup : h2;
+};
+const tutupTxt = e => batasDaftar(e) ? fTgl(batasDaftar(e)) : '';
 const tglEv = e => { if (!e.TanggalMulai) return 'Tanggal pelaksanaan belum diisi'; const a = fTgl(e.TanggalMulai), b = fTgl(e.TanggalSelesai || e.TanggalMulai); return a === b ? a : a + ' s/d ' + b; };
 /** Pengumuman untuk pengguna: yang tanggalnya sudah lewat (sebelum hari ini) tidak ditampilkan. Admin tetap melihat semuanya. */
 const pengAktif = arr => { const t = new Date(), h = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return (arr || []).filter(p => !p.Tanggal || String(p.Tanggal) >= h); };
@@ -198,8 +205,8 @@ function jadwalCard(id, adm) {
   const hari = t => Math.round((new Date(t + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
   const mulai = e.TanggalMulai || '', akhir = e.TanggalSelesai || mulai;
   const status = e.Selesai ? 'Event selesai' : !mulai ? 'Tanggal belum diatur' : hari(mulai) > 0 ? 'H-' + hari(mulai) : hari(akhir) >= 0 ? 'Sedang berlangsung' : 'Event selesai';
-  const sisa = e.TanggalTutup ? hari(e.TanggalTutup) : null;
-  const daftar = e.Selesai || sisa === null ? '' : sisa < 0 ? 'Pendaftaran ditutup' : sisa === 0 ? 'Pendaftaran ditutup hari ini' : 'Pendaftaran ditutup ' + sisa + ' hari lagi';
+  const sisa = batasDaftar(e) ? hari(batasDaftar(e)) : null;
+  const daftar = e.Selesai || sisa === null ? '' : sisa < 0 ? 'Pendaftaran ditutup' : sisa === 0 ? 'Hari terakhir pendaftaran' : 'Pendaftaran berakhir ' + sisa + ' hari lagi';
   const hasil = !e.HasilBuka ? '' : adm ? `<button class="g" onclick="openHasil('${esc(e.ID)}')">📊 Hasil Event</button>` : R === 'user' ? juaraBtn(e) : `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>`;
   return `<div class="card"><h4 style="margin-top:0">Jadwal Event</h4>
     <p style="margin:0 0 10px;font:700 34px/1.1 'Barlow Condensed',sans-serif">${status}</p>
@@ -280,7 +287,7 @@ async function showHasilPub(id) {
   $('c').innerHTML = `<p><button class="s" onclick="showEvent('${esc(d.event.ID)}')">← Kembali ke Event</button></p>
   <div class="card"><h3 style="margin-top:0">📊 Hasil Event · ${esc(d.event.Nama)}</h3>
   <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan dapat dilihat di bagian Bagan Pertandingan.</small></p>
-  <button class="g" onclick="bacaHasilPub('${esc(d.event.ID)}')">📖 Baca Hasil Event</button> <button class="g" onclick="pdfHasilPub('${esc(d.event.ID)}')">⬇ Download Hasil Event (PDF)</button></div>
+  <button class="g" onclick="pdfHasilPub('${esc(d.event.ID)}')">⬇ Unduh PDF</button></div>
   <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Kontingen</h3>${medaliHtml('Kontingen')}</div>
     ${adaPg() ? `<div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>` : ''}
   <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>${jk.length ? jk.map((o, i) => `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)}</h4><div class="tw rapi juara"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${o.l.slice().sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div>`).join('') : '<p><i>Belum ada data juara.</i></p>'}</div>
@@ -288,8 +295,6 @@ async function showHasilPub(id) {
   ${[['Belum', '⏳ Bagan Sebelum Pertandingan'], ['Sudah', '✅ Bagan Sesudah Pertandingan']].map(([st, jd]) => { const l = (d.bagan || []).filter(x => x.Status === st); return !l.length ? '' : `<div class="card"><h3 style="margin-top:0">${jd}</h3>${l.length ? tbl([['Nama Bagan', 'Nama']], l, x => `<button class="s g" onclick="bacaBagan('${esc(x.ID)}')">📄 Lihat</button>`) : '<p><i>Belum ada bagan.</i></p>'}</div>`; }).join('')}
   <div class="card"><h3 style="margin-top:0">🥋 Daftar Peserta per Kelas</h3>${pk.length ? pk.map((o, i) => { const l = o.l.slice().sort((a, b) => String(a.NamaLengkap).localeCompare(String(b.NamaLengkap))); return `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)} <small style="color:var(--mut)">(${l.length} peserta)</small></h4>${tbl([['No', '', r => r._n], ['Nama Lengkap', 'NamaLengkap'], ['Nama Tim', 'Kontingen'], ['Nama Perguruan', 'Perguruan']], l.map((r, j) => Object.assign({}, r, { _n: j + 1 })))}`; }).join('') : '<p><i>Belum ada peserta.</i></p>'}</div>`;
 }
-async function bacaHasilPub(id) { lihatPdf(await run('hasilPdfPublik', { eventId: id }), 'Hasil Event'); }
-async function bacaHasil() { lihatPdf(await run('hasilEvent', { eventId: EV }), 'Hasil Event'); }
 async function pdfHasilPub(id) { dlFile(await run('hasilPdfPublik', { eventId: id })); }
 /* Overview (statistik) satu event, halaman publik tanpa login */
 async function showOverview(id) {
@@ -315,10 +320,11 @@ const urlAman = u => /^https:\/\//.test(u) ? u : '';
 const keMenu = () => go(R === 'admin' ? 'event' : 'info');
 function pubShell(aktif, isi) {
   clearInterval(HMT);
+  if (aktif !== 'home') DAFTAR_TUTUP = false;
   document.body.classList.add('publik');
   const menu = [['home', '🏠 Home', 'showHome()'], ['tutor', '📘 Tutorial', 'showTutorial()'], ['about', 'ℹ️ Tentang', 'showTentang()']];
   if (T) menu.unshift(['menu', '👤 Menu Saya', 'keMenu()']);
-  const link = [['Pendaftaran Peserta Karate', 'showAuth()'], ['Daftar Akun Manajer / Official', 'showReg()']];
+  const link = [['Pendaftaran Peserta Karate', 'showAuth()'], ['Daftar Akun Manajer / Official', 'showReg()']].filter(x => !DAFTAR_TUTUP || x[1] !== 'showReg()');
   const sos = [['Facebook', KONTAK.facebook], ['YouTube', KONTAK.youtube], ['Instagram', KONTAK.instagram]].filter(x => urlAman(x[1]));
   $('m').innerHTML = `<div class="pnav"><div>${menu.map(x => `<button class="${x[0] === aktif ? 'on' : ''}" onclick="${x[2]}">${x[1]}</button>`).join('')}</div></div>
     <div class="pbody">${isi}</div>
@@ -362,6 +368,7 @@ function geser(n) {
   s.forEach((x, i) => x.classList.toggle('on', i === HMI));
 }
 async function showHome() {
+  DAFTAR_TUTUP = false;
   if (!T) setHdr();
   pubShell('home', '<div class="card muat"><span></span><i>Memuat…</i></div>');
   const tanda = document.querySelector('.pbody');
@@ -392,14 +399,18 @@ function tombolKontak(e) {
     .map(x => `<a href="https://wa.me/${x[1]}?text=${encodeURIComponent('Halo, saya ingin bertanya tentang ' + e.Nama)}" target="_blank" rel="noopener">💬 WA ${x[0]}</a>`).join('');
   return link ? ` <details class="kp"><summary>📞 Kontak Person</summary><div>${link}</div></details>` : '';
 }
+/* true bila tanggal hari ini sudah melewati batas pendaftaran event */
+const lewatBatas = e => !!batasDaftar(e) && new Date().setHours(0, 0, 0, 0) > new Date(batasDaftar(e) + 'T00:00:00').getTime();
+let DAFTAR_TUTUP = false;   // diisi saat halaman event dibuka; menyembunyikan pendaftaran akun baru
 async function showEvent(id) {
   if (!HM && !await ambilHome()) return;
   const e = byId(HM.events, id); if (!e.ID) return showHome();
+  DAFTAR_TUTUP = lewatBatas(e);
   pubShell('home', `<p><button class="s" onclick="showHome()">← Kembali</button></p><div class="pgrid"><div class="card">
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
-      ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
+      ${batasDaftar(e) ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(batasDaftar(e)) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      <div class="tbar">${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div></div>
+      <div class="tbar">${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : DAFTAR_TUTUP ? 'Login' : 'Daftar / Login'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div></div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -527,10 +538,11 @@ function showAuth() {
   <div id="pinbox" style="display:none"><label>Kode PIN</label><input id="lpin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digit angka"></div>
   <button onclick="doLogin()">Masuk</button>
   <p><a href="#" onclick="showForgot();return false">Lupa password?</a></p>
-  <p>Peserta belum punya akun? <a href="#" onclick="showReg();return false">Daftar</a></p><p><a href="#" onclick="showHome();return false">← Kembali ke Home</a></p></div>`;
+  ${DAFTAR_TUTUP ? '<p><small>Pendaftaran event ini sudah ditutup.</small></p>' : '<p>Peserta belum punya akun? <a href="#" onclick="showReg();return false">Daftar</a></p>'}<p><a href="#" onclick="showHome();return false">← Kembali ke Home</a></p></div>`;
 }
 function showReg() {
   if (T) return keMenu();
+  if (DAFTAR_TUTUP) return showAuth();
   document.body.classList.remove('publik');
   $('m').innerHTML = `<div class="card auth"><h3>Daftar User</h3>
   <label>Nama User</label><input id="rn"><label>Email</label><input id="re" type="email"><label>No. WA</label><input id="rw" type="tel">
@@ -1733,7 +1745,7 @@ const V = {
     $('c').innerHTML = `<div id="edwrap" style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
     <div class="card" style="flex:1 1 560px;min-width:0;margin:0"><h3>Daftar Event</h3>${ev.length ? ev.map(e => `<div style="border:1px solid var(--bd);border-radius:8px;padding:12px;margin-bottom:10px">
       <h4 style="margin:0 0 4px">${esc(e.Nama)} ${e.Selesai ? '<span class="chip">Selesai - akses pengguna ditutup</span>' : ''}</h4>
-      ${PEMILIK[e.ID] ? `<p style="margin:0 0 4px">👤 Dibuat oleh admin: ${esc(PEMILIK[e.ID])}</p>` : ''}<p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${e.TanggalTutup ? esc(tutupTxt(e)) + (e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : '') : '<i>belum diatur</i>'}</p><p style="margin:0 0 8px">${esc(e.Informasi)}</p>
+      ${PEMILIK[e.ID] ? `<p style="margin:0 0 4px">👤 Dibuat oleh admin: ${esc(PEMILIK[e.ID])}</p>` : ''}<p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${batasDaftar(e) ? esc(tutupTxt(e)) + (e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : '') : '<i>belum diatur</i>'}</p><p style="margin:0 0 8px">${esc(e.Informasi)}</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
       ${e.HasilBuka ? `<button class="s g" onclick="openHasil('${e.ID}')">📊 Hasil Event</button>` : '<button class="s" disabled style="opacity:.55;cursor:not-allowed" title="Tersedia mulai hari H">📊 Hasil Event</button>'}
       <button class="s g" onclick="openOv('${e.ID}')">📈 Overview</button>
@@ -1755,7 +1767,7 @@ const V = {
     <label>Lokasi Kegiatan</label><input id="eloc" placeholder="mis. GOR Gianyar">
     <div class="grid"><div><label>Tanggal Pelaksanaan (Mulai)</label>${tglInp('et1')}</div>
     <div><label>Tanggal Selesai (kosongkan jika 1 hari)</label>${tglInp('et2')}</div>
-    <div><label>Batas Akhir Pendaftaran Peserta (opsional)</label>${tglInp('et3')}</div></div>
+    <div><label>Batas Akhir Pendaftaran Peserta (opsional; otomatis ditutup mulai H-1)</label>${tglInp('et3')}</div></div>
     <label>Biaya Kontingen (Rp) - opsional, kosongkan jika tanpa biaya</label><input id="ebk" class="uang" type="text" inputmode="numeric" autocomplete="off" placeholder="mis. 500.000">
     <div class="grid"><div><label>Nama Bank</label><input id="ebank" placeholder="mis. BPD Bali"></div>
     <div><label>No. Rekening</label><input id="erek" inputmode="numeric" autocomplete="off" placeholder="mis. 0123456789"></div>
@@ -1776,7 +1788,7 @@ const V = {
     <label>Lokasi Kegiatan</label><input id="eloc" value="${esc(e.Lokasi)}" placeholder="mis. GOR Gianyar">
     <div class="grid"><div><label>Tanggal Pelaksanaan (Mulai)</label>${tglInp('et1', e.TanggalMulai)}</div>
     <div><label>Tanggal Selesai (kosongkan jika 1 hari)</label>${tglInp('et2', e.TanggalSelesai)}</div>
-    <div><label>Batas Akhir Pendaftaran Peserta (opsional)</label>${tglInp('et3', e.TanggalTutup)}</div></div>
+    <div><label>Batas Akhir Pendaftaran Peserta (opsional; otomatis ditutup mulai H-1)</label>${tglInp('et3', e.TanggalTutup)}</div></div>
     <label>Biaya Kontingen (Rp) - opsional, kosongkan jika tanpa biaya</label><input id="ebk" class="uang" type="text" inputmode="numeric" autocomplete="off" value="${fmtN(e.BiayaKontingen)}" placeholder="mis. 500.000">
     <div class="grid"><div><label>Nama Bank</label><input id="ebank" value="${esc(e.NamaBank)}" placeholder="mis. BPD Bali"></div>
     <div><label>No. Rekening</label><input id="erek" value="${esc(e.NoRek)}" inputmode="numeric" autocomplete="off" placeholder="mis. 0123456789"></div>
@@ -1803,8 +1815,8 @@ const V = {
     <div class="card"><h3>Hak Akses · ${esc(e.Nama)}</h3>
     <p><i>Pengguna hanya bisa membuka event dan mendaftarkan peserta setelah aksesnya disetujui di sini.</i></p>
     ${Number(e.BiayaKontingen) > 0 ? `<p><i>💳 Biaya kontingen: <b>${rp(e.BiayaKontingen)}</b>. Periksa bukti transfer sebelum menekan <b>Beri Akses</b>.</i></p>` : ''}
-    <p><i>📝 Batas akhir pendaftaran peserta: ${e.TanggalTutup ? esc(tutupTxt(e)) + (e.Tutup ? ' (sudah lewat)' : '') : 'belum diatur'}.${e.Tutup ? ' Setelah batas, user hanya bisa menambah peserta jika Anda menekan <b>Buka Pendaftaran</b> atau memberi akses ulang.' : ''}</i></p>
-    ${tbl([['Nama', 'Nama'], ['Email', 'Email'], ['Kontingen', 'Kontingen'], ['Status Akses', '', r => bdg(r.Akses)], ['Bukti Transfer', '', r => r.Bukti ? `<button class="s" onclick="lihatBukti('${r.ID}')">🧾 Lihat</button>` : (Number(e.BiayaKontingen) > 0 ? '<small>belum ada</small>' : '—')], ['Pendaftaran Peserta', '', r => !e.Tutup ? (e.TanggalTutup ? 'Masih dibuka' : '—') : r.Akses !== 'Disetujui' ? '—' : r.BukaLagi === 'Ya' ? '🔓 Dibuka admin' : '🔒 Ditutup']], u,
+    <p><i>📝 Batas akhir pendaftaran peserta: ${batasDaftar(e) ? esc(tutupTxt(e)) + (e.Tutup ? ' (sudah lewat)' : '') : 'belum diatur'}.${e.Tutup ? ' Setelah batas, user hanya bisa menambah peserta jika Anda menekan <b>Buka Pendaftaran</b> atau memberi akses ulang.' : ''}</i></p>
+    ${tbl([['Nama', 'Nama'], ['Email', 'Email'], ['Kontingen', 'Kontingen'], ['Status Akses', '', r => bdg(r.Akses)], ['Bukti Transfer', '', r => r.Bukti ? `<button class="s" onclick="lihatBukti('${r.ID}')">🧾 Lihat</button>` : (Number(e.BiayaKontingen) > 0 ? '<small>belum ada</small>' : '—')], ['Pendaftaran Peserta', '', r => !e.Tutup ? (batasDaftar(e) ? 'Masih dibuka' : '—') : r.Akses !== 'Disetujui' ? '—' : r.BukaLagi === 'Ya' ? '🔓 Dibuka admin' : '🔒 Ditutup']], u,
       r => (r.Akses === 'Disetujui' ? (e.Tutup ? (r.BukaLagi === 'Ya' ? `<button class="s" onclick="setBuka('${r.ID}',false)">Tutup Lagi</button> ` : `<button class="s g" onclick="setBuka('${r.ID}',true)">Buka Pendaftaran</button> `) : '') + `<button class="s" onclick="setAk('${r.ID}','Ditolak')">Cabut Akses</button>`
         : `<button class="s g" onclick="setAk('${r.ID}','Disetujui')">Beri Akses</button>` + (r.Akses === 'Menunggu' ? ` <button class="s" onclick="setAk('${r.ID}','Ditolak')">Tolak</button>` : '')))}</div>`;
   },
@@ -1933,7 +1945,7 @@ const V = {
     $('c').innerHTML = `<p><button class="s" onclick="go('event')">← Kembali ke Daftar Event</button></p>
     <div class="card"><h3 style="margin-top:0">📊 Hasil Event · ${esc(e.Nama)}</h3>
     <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan PDF diunduh terpisah dari menu Bagan.</small></p>
-    <button class="g" onclick="bacaHasil()">📖 Baca Hasil Event</button> <button class="g" onclick="pdfHasil()">⬇ Download Hasil Event (PDF)</button></div>
+    <button class="g" onclick="pdfHasil()">⬇ Unduh PDF</button></div>
     <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Kontingen</h3>${medaliHtml('Kontingen')}</div>
     ${adaPg() ? `<div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>` : ''}
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>${juaraKelas.length ? juaraKelas.map((k, i) => `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(klabel(k))}</h4><div class="tw rapi juara"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${JU.j.filter(j => j.KelasID === k.ID).sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div>`).join('') : '<p><i>Belum ada data juara.</i></p>'}</div>
@@ -1976,7 +1988,7 @@ const V = {
     AKSR = {}; (await run('myAkses') || []).forEach(a => { ak[a.EventID] = a.Status; AKSR[a.EventID] = a; });
     $('c').innerHTML = `<div id="edwrap" style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
     <div class="card" style="flex:1 1 520px;min-width:0;margin:0"><h3>Info Kejuaraan</h3><p><i>Event dapat dibuka setelah admin memberi hak akses.</i></p>${ev.length ? ev.map(e => `<div class="evk"><div class="evk-isi">
-      <h4 style="margin:0 0 4px">${esc(e.Nama)}</h4><p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}${e.TanggalTutup ? `<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${esc(tutupTxt(e))}${e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : ''}</p>` : ''}${Number(e.BiayaKontingen) > 0 ? `<p style="margin:0 0 4px">💳 Biaya kontingen: ${rp(e.BiayaKontingen)}</p>` : ''}<p style="margin:0 0 8px">${esc(e.Informasi)}</p>
+      <h4 style="margin:0 0 4px">${esc(e.Nama)}</h4><p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}${batasDaftar(e) ? `<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${esc(tutupTxt(e))}${e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : ''}</p>` : ''}${Number(e.BiayaKontingen) > 0 ? `<p style="margin:0 0 4px">💳 Biaya kontingen: ${rp(e.BiayaKontingen)}</p>` : ''}<p style="margin:0 0 8px">${esc(e.Informasi)}</p>
       ${aksesBtn(e.ID, ak[e.ID], e.Selesai)} <button class="s g" onclick="openOv('${e.ID}')">📈 Overview</button> <button class="s g" onclick="bukaInfo('${e.ID}')">📢 Info Event${infoEv(D.pengumuman, e.ID).length ? ' (' + infoEv(D.pengumuman, e.ID).length + ')' : ''}</button> ${juaraBtn(e)}
       <div id="inf-${e.ID}" style="display:none">${isiInfo(infoEv(D.pengumuman, e.ID))}</div></div>${gbr(e, 'evk-pst')}</div>`).join('') : '<p><i>Belum ada event.</i></p>'}</div>
     </div>`;
@@ -2248,7 +2260,7 @@ const TUTORIAL_ADMIN = [
   ['Isi juara dan medali', 14, ['Saat hari pertandingan, tekan <b>Juara &amp; Medali</b>.', 'Di tiap kelas pilih atlet Emas, Perak, dan Perunggu (maks. 2), lalu tekan <b>Simpan</b> di tiap baris.', 'Perolehan medali terhitung otomatis. Unduh CSV atau PDF bila perlu.']],
   ['Buat kelas BOB (bila ada)', 15, ['Isi dulu juara 1 tiap kelas, lalu tekan <b>BOB</b>.', 'Pilih jenis kelamin, kelompok umur, dan Kata/Kumite, lalu tekan tombol <b>BOB</b>.', 'Calonnya otomatis diambil dari peraih Emas.']],
   ['Isi juara BOB', 18, ['Buka lagi <b>Juara &amp; Medali</b>, gulir ke bagian <b>BOB</b>.', 'Pilih Juara 1, 2, dan 3 dari daftar calon, lalu tekan <b>Simpan</b>.']],
-  ['Event berakhir', 16, ['Event dianggap selesai <b>sehari setelah tanggal selesai</b>. Akses manajer ke event ditutup otomatis.', 'Pastikan semua juara terisi, lalu tekan <b>Hasil Event</b>.', 'Tekan <b>Download Hasil Event (PDF)</b> dan simpan sebagai arsip.', 'Unduh juga file bagan dari menu Bagan. Jangan hapus event bila hasilnya masih dibutuhkan.']],
+  ['Event berakhir', 16, ['Event dianggap selesai <b>sehari setelah tanggal selesai</b>. Akses manajer ke event ditutup otomatis.', 'Pastikan semua juara terisi, lalu tekan <b>Hasil Event</b>.', 'Tekan <b>Unduh PDF</b> dan simpan sebagai arsip.', 'Unduh juga file bagan dari menu Bagan. Jangan hapus event bila hasilnya masih dibutuhkan.']],
   ['Khusus Superadmin: akun', 17, ['<b>Akun Admin</b>: isi nama, email, password awal, lalu <b>Buat Akun Admin</b>. Admin hanya mengelola event buatannya.', '<b>Akun User</b>: setujui, tolak, atau buat akun manajer/official.']]
 ];
 function admTutor() {
