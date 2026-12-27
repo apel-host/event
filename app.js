@@ -702,18 +702,33 @@ function kelasCard(e, kat) {
   const rows = kel.map((k, i) => { const j = J(k.JenisID), u = K(k.KategoriID);
     return `<tr class="klr" data-c="${esc(j.JenisEvent || '')}" data-m="${match(k)}" data-g="${esc(k.JenisKelamin)}"><td>${i + 1}</td>
     <td style="white-space:nowrap"><button class="s" title="Hapus" onclick="tanya('Hapus kelas ini beserta pesertanya?').then(y=>y&&act('delKelas',{id:'${k.ID}'},'Dihapus'))">✕</button> <button class="s g" title="Edit" onclick="editRow('l:${k.ID}')">✎</button></td>
-    <td data-n="${k.ID}">-</td><td>${esc(u.Nama || '-')}</td><td>${esc(k.Nama)}</td><td>${esc(k.Kode || '-')}</td><td>${esc(j.JenisEvent || '-')}</td><td>${esc(j.Nama || '-')} · ${match(k)}</td><td>${esc(k.JenisKelamin)}</td>
+    <td data-n="${k.ID}">-</td><td>${esc(u.Nama || '-')}</td><td data-nm="${k.ID}">${esc(k.Nama)}</td><td>${esc(k.Kode || '-')}</td><td>${esc(j.JenisEvent || '-')}</td><td>${esc(j.Nama || '-')} · ${match(k)}</td><td>${esc(k.JenisKelamin)}</td>
     <td>${u.UsiaDari ? esc(u.UsiaDari + '-' + u.UsiaSampai) : '-'}</td><td>${k.BeratMin || k.BeratMax ? esc((k.BeratMin || 0) + ' - ' + (k.BeratMax || '∞')) : '-'}</td></tr>`; }).join('');
   const fil = (i, ph, list) => `<select id="${i}" style="width:auto;margin:0" onchange="kelasFilter()"><option value="">${ph}</option>${list.map(x => `<option>${x}</option>`).join('')}</select>`;
   const jml = t => kel.filter(k => J(k.JenisID).JenisEvent === t).length;
-  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Kelas Pertandingan</h3><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${impBtn('kls', kat.length > 0)}<button onclick="editRow('l:new')">+ Tambah Kelas</button></div></div>${form}
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Kelas Pertandingan</h3><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${impBtn('kls', kat.length > 0)}${kel.length ? `<button class="s" id="nmEdit" onclick="namaKelasMode()">✎ Edit Nama Sekaligus</button><button class="g" id="nmSave" style="display:none" onclick="namaKelasSimpan()">💾 Simpan Semua</button><button class="s" id="nmBatal" style="display:none" onclick="namaKelasBatal()">Batal</button>` : ''}<button onclick="editRow('l:new')">+ Tambah Kelas</button></div></div>${form}
     <p><span class="chip">Total ${kel.length}</span><span class="chip">Open ${jml('Open')}</span><span class="chip">Debutan ${jml('Debutan')}</span></p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${fil('f1', 'Semua Kompetisi', ['Open', 'Debutan'])}${fil('f2', 'Semua Jenis', ['Kumite', 'Kata'])}${fil('f3', 'Semua Gender', ['Putra', 'Putri', 'Campuran'])}<input id="f4" placeholder="Cari..." style="max-width:220px;margin:0" oninput="kelasFilter()"></div>
     ${kel.length ? `<div class="tw"><table><tr>${['No', '', 'Peserta', 'Kelompok Umur', 'Kelas', 'Kode', 'Kompetisi', 'Tipe', 'Gender', 'Umur', 'Berat (kg)'].map(x => `<th>${x}</th>`).join('')}</tr>${rows}</table></div>` : '<p><i>Belum ada data.</i></p>'}</div>`;
 }
 function kelasFilter() {
   const [c, m, g, q] = ['f1', 'f2', 'f3', 'f4'].map(i => $(i).value);
-  document.querySelectorAll('.klr').forEach(r => r.style.display = (!c || r.dataset.c === c) && (!m || r.dataset.m === m) && (!g || r.dataset.g === g) && r.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none');
+  document.querySelectorAll('.klr').forEach(r => r.style.display = (!c || r.dataset.c === c) && (!m || r.dataset.m === m) && (!g || r.dataset.g === g) && (r.textContent + ' ' + [...r.querySelectorAll('.nmk')].map(x => x.value).join(' ')).toLowerCase().includes(q.toLowerCase()) ? '' : 'none');
+}
+/* ---------- Edit nama kelas sekaligus ---------- */
+function namaTombol(edit) { $('nmEdit').style.display = edit ? 'none' : ''; $('nmSave').style.display = $('nmBatal').style.display = edit ? '' : 'none'; }
+function namaKelasMode() {
+  document.querySelectorAll('[data-nm]').forEach(td => td.innerHTML = `<input class="nmk" data-id="${esc(td.dataset.nm)}" value="${esc(byId(D.kelas, td.dataset.nm).Nama)}" style="margin:0;min-width:260px">`);
+  namaTombol(true);
+}
+function namaKelasBatal() {
+  document.querySelectorAll('[data-nm]').forEach(td => td.textContent = byId(D.kelas, td.dataset.nm).Nama);
+  namaTombol(false);
+}
+async function namaKelasSimpan() {
+  const daftar = [...document.querySelectorAll('.nmk')].filter(x => x.value.trim() !== String(byId(D.kelas, x.dataset.id).Nama)).map(x => ({ id: x.dataset.id, nama: x.value.trim() }));
+  if (!daftar.length) return toast('Tidak ada nama yang diubah');
+  await run('saveNamaKelas', { eventId: EV, daftar: daftar }, daftar.length + ' nama kelas disimpan', async () => { await loadPub(); go(tab); });
 }
 function kelasSimpan(id) {
   const w = $('lw').checked, p = { id: id, eventId: EV, nama: $('ln').value, tipe: $('lt').value, tim: $('lts').value, match: $('lm').value, gender: $('lg').value, kompetisi: $('lc').value,
@@ -2260,7 +2275,7 @@ const TUTORIAL_ADMIN = [
   ['Isi juara dan medali', 14, ['Saat hari pertandingan, tekan <b>Juara &amp; Medali</b>.', 'Di tiap kelas pilih atlet Emas, Perak, dan Perunggu (maks. 2), lalu tekan <b>Simpan</b> di tiap baris.', 'Perolehan medali terhitung otomatis. Unduh CSV atau PDF bila perlu.']],
   ['Buat kelas BOB (bila ada)', 15, ['Isi dulu juara 1 tiap kelas, lalu tekan <b>BOB</b>.', 'Pilih jenis kelamin, kelompok umur, dan Kata/Kumite, lalu tekan tombol <b>BOB</b>.', 'Calonnya otomatis diambil dari peraih Emas.']],
   ['Isi juara BOB', 18, ['Buka lagi <b>Juara &amp; Medali</b>, gulir ke bagian <b>BOB</b>.', 'Pilih Juara 1, 2, dan 3 dari daftar calon, lalu tekan <b>Simpan</b>.']],
-  ['Event berakhir', 16, ['Event dianggap selesai <b>sehari setelah tanggal selesai</b>. Akses manajer ke event ditutup otomatis.', 'Pastikan semua juara terisi, lalu tekan <b>Hasil Event</b>.', 'Tekan <b>Unduh PDF</b> dan simpan sebagai arsip.', 'Unduh juga file bagan dari menu Bagan. Jangan hapus event bila hasilnya masih dibutuhkan.']],
+  ['Event berakhir', 16, ['Event dianggap selesai bila <b>semua kelas berpeserta sudah punya Juara 1</b>, atau sehari setelah tanggal selesai. Akses manajer ke event ditutup otomatis.', 'Pastikan semua juara terisi, lalu tekan <b>Hasil Event</b>.', 'Tekan <b>Unduh PDF</b> dan simpan sebagai arsip.', 'Unduh juga file bagan dari menu Bagan. Jangan hapus event bila hasilnya masih dibutuhkan.']],
   ['Khusus Superadmin: akun', 17, ['<b>Akun Admin</b>: isi nama, email, password awal, lalu <b>Buat Akun Admin</b>. Admin hanya mengelola event buatannya.', '<b>Akun User</b>: setujui, tolak, atau buat akun manajer/official.']]
 ];
 function admTutor() {
