@@ -1540,9 +1540,28 @@ function medaliHtml(by) {
     <p><small>Urutan: jumlah emas, lalu perak, lalu perunggu.</small></p>` : '<p><i>Belum ada data juara.</i></p>';
 }
 /* ---------- Piagam juara ---------- */
+const FONTKIT_URL = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
+const FONT_PIAGAM_URL = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tangerine/Tangerine-Bold.ttf';
+let FONT_PIAGAM = null;
+async function muatFontPiagam() {
+  if (!window.fontkit) await new Promise((ok, gagal) => {
+    const s = document.createElement('script');
+    s.src = FONTKIT_URL; s.onload = ok; s.onerror = () => { s.remove(); gagal(new Error('Gagal memuat pustaka font, periksa internet')); };
+    document.head.appendChild(s);
+  });
+  if (!FONT_PIAGAM) {
+    const r = await fetch(FONT_PIAGAM_URL);
+    if (!r.ok) throw new Error('Gagal memuat font, periksa internet');
+    FONT_PIAGAM = await r.arrayBuffer();
+  }
+  return FONT_PIAGAM;
+}
 async function buatPiagam(daftar, jarakMm, latar, judul) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.create(), W = 841.89, H = 595.28;
+  const data = await muatFontPiagam();
+  pdf.registerFontkit(window.fontkit);
+  const fontNama = await pdf.embedFont(data);   // huruf sambung khusus nama
   const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), tebal = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
   const img = latar ? await (latar.png ? pdf.embedPng(latar.data) : pdf.embedJpg(latar.data)) : null;
   daftar.forEach(d => {
@@ -1551,16 +1570,16 @@ async function buatPiagam(daftar, jarakMm, latar, judul) {
     const atas = jarakMm * 72 / 25.4;
     const bersih = t => String(t).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
     const tengah = (teks, uk, y, f) => {
-      const t = bersih(teks), u = Math.min(uk, uk * (W - 100) / f.widthOfTextAtSize(t, uk));
+      const t = bersih(teks), u = Math.min(uk, (W - 100) / f.widthOfTextAtSize(t, 1));
       hal.drawText(t, { x: (W - f.widthOfTextAtSize(t, u)) / 2, y, size: u, font: f });
     };
     if (judul) tengah(judul, 30, Math.min(H - 40, H - atas + 60), tebal);
     if (d.acara) tengah(d.acara, 16, H - atas - 98, font);
-    [[d.nama, 24, 0], ['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
+    [[d.nama, 44, 0], ['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
       const t = String(teks).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
-      const u = Math.min(uk, uk * (W - 100) / font.widthOfTextAtSize(t, uk));   // diperkecil bila terlalu panjang
-      const lebar = font.widthOfTextAtSize(t, u), x = (W - lebar) / 2, y = H - atas - turun;
-      hal.drawText(t, { x, y, size: u, font: font });
+      const f = turun === 0 ? fontNama : font, u = Math.min(uk, (W - 100) / f.widthOfTextAtSize(t, 1));   // diperkecil bila terlalu panjang
+      const lebar = f.widthOfTextAtSize(t, u), x = (W - lebar) / 2, y = H - atas - turun;
+      hal.drawText(t, { x, y, size: u, font: f });
       if (turun === 0) hal.drawLine({ start: { x, y: y - 4 }, end: { x: x + lebar, y: y - 4 }, thickness: 1.2 });   // garis bawah nama
     });
   });
@@ -1582,14 +1601,14 @@ async function cetakPiagam() {
       // Juara X + jenis kompetisi + kelas pertandingan + kategori umur + jenis kelamin
       const k = byId(D.kelas, j.KelasID) || {}, jn = byId(D.jenis || [], k.JenisID) || {}, ku = byId(D.kategori || [], k.KategoriID) || {};
       const beregu = jn.Nama === 'Beregu' && !/beregu/i.test(k.Nama) ? 'Beregu' : '';
-      return { nama: String(j.Nama).toUpperCase(), isi: ['Juara ' + no[j.Peringkat], jn.JenisEvent, k.Nama, beregu, ku.Nama, k.JenisKelamin].filter(Boolean).join(' ') };
+      return { nama: String(j.Nama), isi: ['Juara ' + no[j.Peringkat], jn.JenisEvent, k.Nama, beregu, ku.Nama, k.JenisKelamin].filter(Boolean).join(' ') };
     });
   } else if (jenis === 'atlet') {
     // satu piagam per atlet walaupun ikut beberapa kelas
     const unik = new Map();
     JU.p.filter(x => !kid || x.KelasID === kid).forEach(x => unik.set(x.AtletID || x.NamaLengkap + '|' + x.TanggalLahir, x));
     daftar = [...unik.values()].sort((a, b) => String(a.NamaLengkap).localeCompare(b.NamaLengkap))
-      .map(x => ({ nama: String(x.NamaLengkap).toUpperCase(), isi: 'Peserta', acara }));
+      .map(x => ({ nama: String(x.NamaLengkap), isi: 'Peserta', acara }));
   } else {
     const peran = $('pgp').value.trim();
     if (!peran) return toast('Isi peran terlebih dahulu', 1);
