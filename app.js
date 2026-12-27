@@ -1540,31 +1540,39 @@ function medaliHtml(by) {
     <p><small>Urutan: jumlah emas, lalu perak, lalu perunggu.</small></p>` : '<p><i>Belum ada data juara.</i></p>';
 }
 /* ---------- Piagam juara ---------- */
-const FONTKIT_URL = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
-const FONT_PIAGAM_URL = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tangerine/Tangerine-Bold.ttf';
-let FONT_PIAGAM = null;
+const FONT_NAMA_CSS = 'https://fonts.googleapis.com/css2?family=Tangerine:wght@700&display=swap';
 async function muatFontPiagam() {
-  if (!window.fontkit) await new Promise((ok, gagal) => {
-    const s = document.createElement('script');
-    s.src = FONTKIT_URL; s.onload = ok; s.onerror = () => { s.remove(); gagal(new Error('Gagal memuat pustaka font, periksa internet')); };
-    document.head.appendChild(s);
+  if (!$('fontPiagam')) await new Promise((ok, gagal) => {
+    const l = document.createElement('link');
+    l.id = 'fontPiagam'; l.rel = 'stylesheet'; l.href = FONT_NAMA_CSS;
+    l.onload = ok; l.onerror = () => { l.remove(); gagal(new Error('Gagal memuat font, periksa internet')); };
+    document.head.appendChild(l);
   });
-  if (!FONT_PIAGAM) {
-    const r = await fetch(FONT_PIAGAM_URL);
-    if (!r.ok) throw new Error('Gagal memuat font, periksa internet');
-    FONT_PIAGAM = await r.arrayBuffer();
-  }
-  return FONT_PIAGAM;
+  const f = await document.fonts.load('700 100px Tangerine');
+  if (!f.length) throw new Error('Font nama tidak tersedia, periksa internet');
+}
+/** Nama digambar di canvas (4x agar tajam) lalu ditempel ke PDF. Selalu satu baris; bila terlalu panjang diperkecil. */
+function gambarNama(teks, ukMaks, lebarMaks) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), K = 4;
+  const font = u => '700 ' + u * K + 'px Tangerine';
+  x.font = font(ukMaks);
+  const uk = Math.min(ukMaks, ukMaks * lebarMaks * K / x.measureText(teks).width);
+  x.font = font(uk);
+  const m = x.measureText(teks), p = 4 * K, lebar = m.width;
+  const kiri = Math.ceil(m.actualBoundingBoxLeft) + p, atas = Math.ceil(m.actualBoundingBoxAscent) + p;
+  c.width = kiri + Math.ceil(Math.max(m.actualBoundingBoxRight, lebar)) + p;
+  c.height = atas + Math.ceil(m.actualBoundingBoxDescent) + p;
+  x.font = font(uk);   // ukuran canvas diubah, font harus diatur ulang
+  x.fillText(teks, kiri, atas);
+  return { png: c.toDataURL('image/png'), w: c.width / K, h: c.height / K, kiri: kiri / K, bawah: (c.height - atas) / K, lebar: lebar / K };
 }
 async function buatPiagam(daftar, jarakMm, latar, judul) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.create(), W = 841.89, H = 595.28;
-  const data = await muatFontPiagam();
-  pdf.registerFontkit(window.fontkit);
-  const fontNama = await pdf.embedFont(data);   // huruf sambung khusus nama
+  await muatFontPiagam();
   const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), tebal = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
   const img = latar ? await (latar.png ? pdf.embedPng(latar.data) : pdf.embedJpg(latar.data)) : null;
-  daftar.forEach(d => {
+  for (const d of daftar) {
     const hal = pdf.addPage([W, H]);
     if (img) hal.drawImage(img, { x: 0, y: 0, width: W, height: H });
     const atas = jarakMm * 72 / 25.4;
@@ -1575,14 +1583,16 @@ async function buatPiagam(daftar, jarakMm, latar, judul) {
     };
     if (judul) tengah(judul, 30, Math.min(H - 40, H - atas + 60), tebal);
     if (d.acara) tengah(d.acara, 16, H - atas - 98, font);
-    [[d.nama, 44, 0], ['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
+    const g = gambarNama(bersih(d.nama), 44, W - 100), dasar = H - atas, awal = (W - g.lebar) / 2;
+    hal.drawImage(await pdf.embedPng(g.png), { x: awal - g.kiri, y: dasar - g.bawah, width: g.w, height: g.h });
+    hal.drawLine({ start: { x: awal, y: dasar - 4 }, end: { x: awal + g.lebar, y: dasar - 4 }, thickness: 1.2 });   // garis bawah nama
+    [['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
       const t = String(teks).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
-      const f = turun === 0 ? fontNama : font, u = Math.min(uk, (W - 100) / f.widthOfTextAtSize(t, 1));   // diperkecil bila terlalu panjang
-      const lebar = f.widthOfTextAtSize(t, u), x = (W - lebar) / 2, y = H - atas - turun;
-      hal.drawText(t, { x, y, size: u, font: f });
-      if (turun === 0) hal.drawLine({ start: { x, y: y - 4 }, end: { x: x + lebar, y: y - 4 }, thickness: 1.2 });   // garis bawah nama
+      const u = Math.min(uk, (W - 100) / font.widthOfTextAtSize(t, 1));   // diperkecil bila terlalu panjang
+      const lebar = font.widthOfTextAtSize(t, u), x = (W - lebar) / 2, y = H - atas - turun;
+      hal.drawText(t, { x, y, size: u, font: font });
     });
-  });
+  }
   return pdf.saveAsBase64();
 }
 function pilihPiagam() {
