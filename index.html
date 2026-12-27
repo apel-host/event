@@ -74,7 +74,18 @@ header .keluar img{display:block}header .keluar:hover{filter:brightness(1.2)}
 #toast{z-index:110}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--toast);color:#fff;padding:10px 16px;border-radius:8px;display:none}
 .err{background:#c62828}
-</style></head><body>
+</style><style>/* halaman hasil & juara: lebar dibatasi, kolom sejajar antar kelas */
+#c:has(.tw.rapi){width:100%;max-width:980px;margin-left:auto;margin-right:auto}
+.tw.rapi table{width:100%;table-layout:fixed;min-width:560px}
+.tw.rapi th,.tw.rapi td{overflow-wrap:anywhere}
+.tw.juara th:nth-child(1){width:90px}
+.tw.juara th:nth-child(2){width:38%}
+.tw.juara th:nth-child(3){width:32%}
+.tw.medali th:nth-child(1){width:90px}
+.tw.medali th:nth-child(n+3){width:90px}
+.tw.medali th:nth-child(n+3),.tw.medali td:nth-child(n+3){text-align:center}
+</style>
+</head><body>
 <header><div style="display:flex;align-items:center;gap:10px"><img id="logo" src="logo.png" alt="Logo AppleDesk" width="54" height="54" style="height:54px;width:auto;flex:none;filter:drop-shadow(0 0 2px rgba(255,255,255,.6))"><div class="brand"><span id="b1">AppleDesk</span><span id="b2">Sistem Administrasi Event Karate</span></div></div><span id="who"></span></header>
 <script>
 /* Diagnostik: skrip terpisah agar tetap aktif walau skrip utama gagal dimuat (syntax error / ditolak browser) */
@@ -113,7 +124,7 @@ window.google = { script: { get run() {
   return r;
 } } };
 </script>
-<script src="app.js?v=33" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
+<script src="app.js?v=34" defer></script><!-- TEMA MODERN (hapus blok ini untuk kembali ke tampilan lama) -->
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--aka:#c4162f;--ao:#1746a2;--c:#c4162f;--a:#a81127;--emas:#d4a52c;--bg:#f2f4f8;--t:#172033;--card:#fff;--bd:#e6e9f0;--bd2:#cfd5e1;--mut:#5d667a;--chip:#fbe9ec;--track:#e9ecf3;--sh:0 1px 2px #1720330d,0 8px 24px -12px #17203333}
