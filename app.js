@@ -1552,7 +1552,9 @@ async function buatPiagam(daftar, jarakMm, latar) {
     [[d.nama, 24, 0], ['Sebagai', 12, 37], [d.isi, 18, 70]].forEach(([teks, uk, turun]) => {
       const t = String(teks).replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '');
       const u = Math.min(uk, uk * (W - 100) / font.widthOfTextAtSize(t, uk));   // diperkecil bila terlalu panjang
-      hal.drawText(t, { x: (W - font.widthOfTextAtSize(t, u)) / 2, y: H - atas - turun, size: u, font: font });
+      const lebar = font.widthOfTextAtSize(t, u), x = (W - lebar) / 2, y = H - atas - turun;
+      hal.drawText(t, { x, y, size: u, font: font });
+      if (turun === 0) hal.drawLine({ start: { x, y: y - 4 }, end: { x: x + lebar, y: y - 4 }, thickness: 1.2 });   // garis bawah nama
     });
   });
   return pdf.saveAsBase64();
@@ -1563,8 +1565,10 @@ async function cetakPiagam() {
   const daftar = JU.j.filter(j => !kid || j.KelasID === kid)
     .sort((a, b) => urut.indexOf(a.KelasID) - urut.indexOf(b.KelasID) || no[a.Peringkat] - no[b.Peringkat])
     .map(j => {
-      const k = byId(D.kelas, j.KelasID), komp = byId(D.jenis || [], k.JenisID).JenisEvent || '';
-      return { nama: String(j.Nama).toUpperCase(), isi: ['Juara ' + no[j.Peringkat], 'Kategori', komp, k.Nama].filter(Boolean).join(' ') };
+      // Juara X + jenis kompetisi + kelas pertandingan + kategori umur + jenis kelamin
+      const k = byId(D.kelas, j.KelasID) || {}, jn = byId(D.jenis || [], k.JenisID) || {}, ku = byId(D.kategori || [], k.KategoriID) || {};
+      const beregu = jn.Nama === 'Beregu' && !/beregu/i.test(k.Nama) ? 'Beregu' : '';
+      return { nama: String(j.Nama).toUpperCase(), isi: ['Juara ' + no[j.Peringkat], jn.JenisEvent, k.Nama, beregu, ku.Nama, k.JenisKelamin].filter(Boolean).join(' ') };
     });
   if (!daftar.length) return toast('Belum ada data juara', 1);
   const f = $('pgb').files[0], mm = Math.min(170, Math.max(20, Number($('pgy').value) || 90));
