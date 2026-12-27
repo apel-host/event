@@ -461,6 +461,37 @@ function showTentang() {
     <p>Cara mendaftar: buat akun lewat tombol LOGIN, tunggu persetujuan admin, lalu masuk dan daftarkan atlet pada event yang aktif.</p></div>`);
 }
 
+/* ---------- Sampul PDF Hasil Event (admin) ---------- */
+async function loadSampul() {
+  const id = EV, src = await api('getSampul', { eventId: id }).catch(() => null), el = $('smp');
+  if (!el || id !== EV) return;
+  el.innerHTML = src === null ? '<i>Sampul gagal dimuat</i>' : src ? `<img src="${src}" alt="Sampul" style="max-width:100%;max-height:220px;border-radius:6px"><br><button class="s" onclick="delSampul()">Hapus</button>` : '<i>Belum ada sampul</i>';
+}
+function pickSampul(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  if (!/^image\//.test(f.type)) { inp.value = ''; return toast('File harus berupa gambar', 1); }
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onerror = () => toast('Gambar tidak dapat dibaca', 1);
+    im.onload = async () => {
+      let out = '';
+      for (const [mx, q] of [[2200, .85], [2000, .8], [1700, .75], [1400, .7], [1100, .65], [800, .6]]) {
+        const k = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q);
+        if (out.length <= 440000) break;
+      }
+      inp.value = '';
+      await run('saveSampul', { eventId: EV, data: out }, 'Sampul disimpan', loadSampul);
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+async function delSampul() { if (await tanya('Hapus sampul?')) await run('delSampul', { eventId: EV }, 'Sampul dihapus', loadSampul); }
+
 /* ---------- Poster event (admin) ---------- */
 async function loadPoster() {
   const id = EV, src = await api('publicPoster', { eventId: id }).catch(() => null), el = $('pst');
@@ -1240,7 +1271,7 @@ async function exp(fmt) {
   const r = await run('exportPeserta', { format: fmt, eventId: ((R === 'user' && tab === 'event') || tab === 'plist') ? EV : '', mode: pm ? pm.value : 'semua', kontingen: pm && pm.value === 'kontingen' && pk ? pk.value : '' });
   dlFile(r);
 }
-/* ---------- Sampul PDF Hasil Event: poster satu halaman penuh, tanpa catatan kaki ---------- */
+/* ---------- PDF Hasil Event: halaman sampul + halaman judul, keduanya tanpa catatan kaki ---------- */
 const PDFLIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
 function loadPdfLib() {
   if (window.PDFLib) return Promise.resolve();
@@ -1250,26 +1281,54 @@ function loadPdfLib() {
     document.head.appendChild(s);
   });
 }
-async function pasangSampul(b64, poster) {
+async function pasangSampul(b64, r) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.load(b64);
-  const img = await pdf.embedJpg(poster);
-  // arah halaman sampul mengikuti poster: mendatar = A4 landscape, tegak = A4 portrait
-  const [W, H] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89];
-  // rasio hampir sama dengan A4: penuhi halaman; selain itu tampilkan utuh agar tulisan tidak terpotong
-  const beda = Math.abs(img.width / img.height / (W / H) - 1);
-  const k = (beda < 0.06 ? Math.max : Math.min)(W / img.width, H / img.height);
-  const w = img.width * k, h = img.height * k, hal = pdf.insertPage(0, [W, H]);
-  hal.drawRectangle({ x: 0, y: 0, width: W, height: H, color: PDFLib.rgb(0.02, 0.03, 0.1) });
-  hal.drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+  const [W, H] = [595.28, 841.89];   // A4 portrait
+  // Halaman 1: sampul yang diunggah; dibiarkan kosong bila belum ada
+  const depan = pdf.insertPage(0, [W, H]);
+  if (r.sampul) {
+    const img = await pdf.embedJpg(r.sampul);
+    const beda = Math.abs(img.width / img.height / (W / H) - 1);
+    const k = (beda < 0.06 ? Math.max : Math.min)(W / img.width, H / img.height);
+    depan.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+  }
+  if (r.judul) await halamanJudul(pdf, pdf.insertPage(1, [W, H]), r.judul);
   return pdf.saveAsBase64();
+}
+/** Halaman judul: nama event, logo, tanggal, dan tempat. */
+async function halamanJudul(pdf, hal, j) {
+  const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), { width: W, height: H } = hal.getSize();
+  const bersih = t => String(t || '').replace(/[^\x20-\x7E\xA0-\xFF’‘“”–—]/g, '').trim();
+  const tulis = (teks, atas, ukuran) => {   // rata tengah, turun baris bila terlalu panjang
+    const baris = [''];
+    bersih(teks).split(/\s+/).forEach(k => {
+      const i = baris.length - 1, coba = (baris[i] + ' ' + k).trim();
+      if (baris[i] && font.widthOfTextAtSize(coba, ukuran) > W - 90) baris.push(k); else baris[i] = coba;
+    });
+    baris.forEach((t, i) => hal.drawText(t, { x: (W - font.widthOfTextAtSize(t, ukuran)) / 2, y: H - atas - i * ukuran * 1.3, size: ukuran, font: font }));
+    return atas + baris.length * ukuran * 1.3;
+  };
+  const nama = bersih(j.nama).toUpperCase(), m = /^(KEJUARAAN\s+(?:OPEN\s+)?KARATE)\s+(.+)$/.exec(nama);
+  if (m) tulis(m[2], Math.max(tulis(m[1], 124, 22) + 20, 174), 30); else tulis(nama, 140, 28);
+  if (j.logo) {
+    try {
+      const url = 'data:' + j.logo.mime + ';base64,' + j.logo.d;
+      const img = /png/.test(j.logo.mime) ? await pdf.embedPng(url) : await pdf.embedJpg(url);
+      const k = Math.min(130 / img.width, 130 / img.height);
+      hal.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+    } catch (e) { console.error(e); }
+  }
+  const tgl = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? new Date(String(s).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const a = tgl(j.mulai), b = tgl(j.selesai);
+  let atas = 717;
+  if (a) atas = tulis(b && b !== a ? a + ' s/d ' + b : a, atas, 13) + 7;
+  if (j.lokasi) tulis(j.lokasi, atas, 13);
 }
 async function unduhHasil(r) {
   if (!r) return;
-  if (r.sampul) {
-    try { r.b64 = await pasangSampul(r.b64, r.sampul); }
-    catch (e) { console.error(e); toast('Sampul poster gagal dibuat, PDF ditampilkan tanpa sampul', 1); }
-  }
+  try { r.b64 = await pasangSampul(r.b64, r); }
+  catch (e) { console.error(e); toast('Sampul gagal dibuat, PDF ditampilkan tanpa sampul', 1); }
   lihatPdf(r, 'Hasil Event');   // tampilkan dulu; diunduh lewat tombol Unduh di penampil
 }
 function dlFile(r) {
@@ -1865,10 +1924,12 @@ const V = {
     <div><b>Logo Kanan</b><div id="lg-kanan" style="min-height:76px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickLogo('kanan',this)"></div>
     <hr><h3>📰 Poster Event</h3><p><i>Tampil di halaman depan (slider dan daftar event).</i></p>
     <div id="pst" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickPoster(this)">
+    <hr><h3>📕 Sampul PDF Hasil Event</h3><p><i>Halaman depan PDF, sebaiknya gambar tegak ukuran A4 (2480 × 3508 px). Jika kosong, halaman depan dibiarkan kosong.</i></p>
+    <div id="smp" style="min-height:40px;margin:6px 0"></div><input type="file" accept="image/*" onchange="pickSampul(this)">
     <hr><h3>📄 Proposal Kegiatan</h3><p><i>File PDF (maks. 6 MB). Bisa dibaca publik dari halaman detail event.</i></p>
     <div id="prp" style="margin:6px 0"></div><input type="file" accept="application/pdf,.pdf" onchange="pickProposal(this)"></div>
     </div>`;
-    fitEdit(); loadLogos(); loadPoster(); loadProposal();
+    fitEdit(); loadLogos(); loadPoster(); loadSampul(); loadProposal();
   },
   async admin_akses() {
     const e = byId(D.events || [], EV);
@@ -2311,7 +2372,7 @@ const TUTORIAL_ADMIN = [
   ['Amankan akun', 2, ['Buka menu <b>Akun Saya</b>.', 'Ganti password awal di <b>Ganti Password</b> (min. 8: huruf, angka, simbol).', 'Atur <b>Kode PIN Login</b> 6 digit. Email bisa diganti di <b>Ganti Email</b>.']],
   ['Buat event', 3, ['Buka menu <b>Event</b>, isi formulir <b>Tambah Event</b>.', 'Isi nama, ketua panitia, informasi, lokasi, tanggal mulai dan selesai, serta <b>batas akhir pendaftaran</b>.', 'Ada biaya kontingen? Isi nominal dan rekeningnya. Kosongkan jika gratis.', 'Tekan <b>Simpan</b>.']],
   ['Kenali kartu event', 4, ['Semua pekerjaan event dilakukan lewat tombol pada kartunya.', '<b>Kelola</b> (biaya dan kelas), <b>Hak Akses</b>, <b>Buat Info</b>, <b>Bagan</b>, <b>Juara &amp; Medali</b>, <b>BOB</b>.', '<b>Hasil Event</b> baru aktif setelah event selesai.', '<b>Hapus Event</b> ikut menghapus kelas dan peserta, dan tidak bisa dibatalkan.']],
-  ['Logo dan poster', 5, ['Tekan <b>Edit Event</b>. Data event juga bisa diubah di sini.', 'Unggah <b>Logo Kiri</b> dan <b>Logo Kanan</b> untuk kop PDF.', 'Unggah <b>Poster Event</b> untuk halaman depan.']],
+  ['Logo dan poster', 5, ['Tekan <b>Edit Event</b>. Data event juga bisa diubah di sini.', 'Unggah <b>Logo Kiri</b> dan <b>Logo Kanan</b> untuk kop PDF.', 'Unggah <b>Poster Event</b> untuk halaman depan.', 'Unggah <b>Sampul PDF Hasil Event</b> (tegak, ukuran A4) untuk halaman depan PDF.']],
   ['Atur biaya pendaftaran', 6, ['Tekan <b>Kelola</b> → <b>Biaya Pendaftaran</b> → <b>+ Tambah Biaya</b>.', 'Pilih Kompetisi (Open/Debutan) dan Tipe Kelas (Perorangan/Beregu), isi biaya, lalu <b>Simpan</b>.', 'Buat biaya untuk setiap kombinasi yang dipertandingkan, sebelum membuat kelas.']],
   ['Buat kategori umur', 7, ['Di halaman Kelola, pada <b>Kategori Umur</b> tekan <b>+ Baru</b>.', 'Isi nama, tipe kompetisi, umur dari dan sampai. Isi <b>cut off</b> bila umur dihitung pada tanggal tertentu.', 'Bisa juga <b>Salin dari Event Lain</b> atau <b>Import Excel</b>.']],
   ['Buat kelas pertandingan', 8, ['Pada <b>Kelas Pertandingan</b> tekan <b>+ Tambah Kelas</b>.', 'Isi nama kelas, tipe, jenis (Kata/Kumite), gender, kompetisi, dan kelompok umur.', 'Kumite per berat: centang <b>Berat badan jadi syarat</b>. Tekan <b>Simpan</b>.', 'Kelas banyak: gunakan <b>Template Excel</b> lalu <b>Import Excel</b>.']],
