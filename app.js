@@ -1149,8 +1149,8 @@ function renderJuara() {
   const kosong = ks.length - ada.length;
   $('jl').innerHTML = ada.map(k => {
     const pil = Object.keys(pilihanJuara(k.ID)), val = isiJuara(k.ID), id = esc(k.ID);
-    const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td><input list="dl_${id}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"></td></tr>`).join('');
-    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><datalist id="dl_${id}">${pil.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button></td></tr>${rows}</table></div>
+    const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td><input list="dl_${id}_${i}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"><datalist id="dl_${id}_${i}">${opsiJuara(k.ID, i)}</datalist></td></tr>`).join('');
+    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button></td></tr>${rows}</table></div>
       <button class="s g" onclick="tplJuara('${id}')">⬇ Template Excel</button> <button class="s g" onclick="$('up_${id}').click()">📥 Unggah Juara</button><input id="up_${id}" type="file" accept=".xlsx,.xls" style="display:none" onchange="impJuara('${id}',this)"></div>`;
   }).join('') + (ada.length ? '' : '<div class="card"><i>Belum ada kelas yang memiliki peserta.</i></div>')
     + (kosong ? `<p><small>${kosong} kelas tanpa peserta tidak ditampilkan.</small></p>` : '');
@@ -1171,7 +1171,15 @@ function isiJuara(kid) {
     return j ? Object.keys(p).find(t => p[t] === j.PesertaID) || '' : '';
   });
 }
-function ketikJuara(kid, i, val) { JU.d = JU.d || {}; const d = JU.d[kid] || isiJuara(kid).slice(); d[i] = val; JU.d[kid] = d; }
+/** Pilihan pencarian slot ke-i: nama yang sudah dipakai di slot lain kelas ini tidak ditampilkan. */
+function opsiJuara(kid, i) {
+  const pakai = isiJuara(kid).filter((t, j) => j !== i).map(t => String(t).trim().toLowerCase());
+  return Object.keys(pilihanJuara(kid)).filter(t => pakai.indexOf(t.toLowerCase()) < 0).map(t => `<option value="${esc(t)}"></option>`).join('');
+}
+function ketikJuara(kid, i, val) {
+  JU.d = JU.d || {}; const d = JU.d[kid] || isiJuara(kid).slice(); d[i] = val; JU.d[kid] = d;
+  SLOT_JUARA.forEach((m, j) => { const el = $('dl_' + kid + '_' + j); if (j !== i && el) el.innerHTML = opsiJuara(kid, j); });
+}
 async function simpanKelas(kid) {
   const p = pilihanJuara(kid), isi = [], val = isiJuara(kid);
   for (let i = 0; i < SLOT_JUARA.length; i++) {
