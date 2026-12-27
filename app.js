@@ -1039,12 +1039,12 @@ let BG = [];
 const BG_MAX = 6 * 1024 * 1024;
 const fmtUk = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 function baganList(st) {
-  const l = BG.filter(x => x.Status === st), lain = st === 'Belum' ? 'Sudah' : 'Belum';
+  const l = BG.filter(x => x.Status === st);
   return l.length ? `<div class="tw"><table><tr><th>Nama Bagan</th><th>Format</th><th>Ukuran</th><th>Diunggah</th><th></th></tr>${l.map(x => `<tr><td>${esc(x.Nama)}</td><td>${x.Mime === 'application/pdf' ? 'PDF' : x.Mime === 'image/png' ? 'PNG' : 'JPEG'}</td><td>${fmtUk(x.Ukuran)}</td><td>${esc(x.CreatedAt)}</td>
-    <td style="white-space:nowrap">${x.Mime === 'application/pdf' ? '' : `<button class="s g" onclick="lihatBagan('${x.ID}')">Lihat</button> `}<button class="s g" onclick="unduhBagan('${x.ID}')">⬇ Unduh</button> <button class="s" onclick="pindahBagan('${x.ID}','${lain}')">${st === 'Belum' ? 'Tandai sudah dipertandingkan' : 'Kembalikan ke belum dipertandingkan'}</button> <button class="s" onclick="hapusBagan('${x.ID}')">Hapus</button></td></tr>`).join('')}</table></div>` : '<p><i>Belum ada bagan.</i></p>';
+    <td style="white-space:nowrap">${x.Mime === 'application/pdf' ? '' : `<button class="s g" onclick="lihatBagan('${x.ID}')">Lihat</button> `}<button class="s g" onclick="unduhBagan('${x.ID}')">⬇ Unduh</button> <button class="s" onclick="hapusBagan('${x.ID}')">Hapus</button></td></tr>`).join('')}</table></div>` : '<p><i>Belum ada bagan.</i></p>';
 }
 function renderBagan() {
-  ['Belum', 'Sudah'].forEach(st => { const el = $('bg_' + st); if (el) el.innerHTML = baganList(st); });
+  ['Belum', 'Sudah'].forEach(st => { const el = $('bg_' + st); if (el) el.innerHTML = baganList(st); const form = $('bform_' + st); if (form) form.style.display = BG.some(x => x.Status === st) ? 'none' : ''; });
 }
 async function reloadBagan() { BG = (await run('listBagan', { eventId: EV })) || []; renderBagan(); }
 function baganCard(st, judul, ico) {
@@ -1052,9 +1052,9 @@ function baganCard(st, judul, ico) {
   const hariH = !!e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T00:00:00');
   const boleh = st === 'Belum' ? SUP || !(e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T08:00:00')) : hariH;
   return `<div class="card"><h3 style="margin-top:0">${ico} ${judul}</h3>
-  ${boleh ? `<div class="grid"><div><label>Nama / keterangan bagan (opsional)</label><input id="bn_${st}" placeholder="mis. Kumite -50Kg Putra"></div>
-  <div><label>Pilih file PDF (maks. 6 MB per file, boleh lebih dari satu)</label><input id="bf_${st}" type="file" accept=".pdf,application/pdf" multiple></div></div>
-  <button class="g" onclick="uploadBagan('${st}')">⬆ Upload Bagan</button>` : `<p><i>${st === 'Belum' ? 'Unggah bagan sebelum pertandingan sudah ditutup (batas hari pertama pukul 08.00).' : 'Bagan sesudah pertandingan bisa diunggah mulai hari H.'}</i></p>`}
+  ${boleh ? `<div id="bform_${st}" style="display:none"><div class="grid"><div><label>Nama / keterangan bagan (opsional)</label><input id="bn_${st}" placeholder="mis. Kumite -50Kg Putra"></div>
+  <div><label>Pilih file PDF (satu file berisi semua bagan, maks. 6 MB)</label><input id="bf_${st}" type="file" accept=".pdf,application/pdf"></div></div>
+  <button class="g" onclick="uploadBagan('${st}')">⬆ Upload Bagan</button></div>` : `<p><i>${st === 'Belum' ? 'Unggah bagan sebelum pertandingan sudah ditutup (batas hari pertama pukul 08.00).' : 'Bagan sesudah pertandingan bisa diunggah mulai hari H.'}</i></p>`}
   <div id="bg_${st}" style="margin-top:12px"></div></div>`;
 }
 const bacaB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('Gagal membaca file')); r.readAsDataURL(f); });
@@ -1086,7 +1086,6 @@ async function lihatBagan(id) {
   ov.innerHTML = `<img src="data:${r.mime};base64,${r.b64}" alt="Bagan" style="max-width:100%;max-height:100%;background:#fff;border-radius:8px">`;
   document.body.appendChild(ov);
 }
-function pindahBagan(id, st) { run('setBaganStatus', { id: id, status: st }, st === 'Sudah' ? 'Dipindahkan ke Sudah Dipertandingkan' : 'Dikembalikan ke Belum Dipertandingkan', reloadBagan); }
 async function hapusBagan(id) { if (await tanya('Hapus bagan ini?')) run('delBagan', { id: id }, 'Bagan dihapus', reloadBagan); }
 
 function openHasil(id) {
@@ -2197,7 +2196,7 @@ const V = {
     const e = byId(D.events || [], EV);
     $('c').innerHTML = `<p><button class="s" onclick="go('event')">← Kembali ke Daftar Event</button></p>
     <div class="card"><h3 style="margin-top:0">🗂 Bagan Pertandingan · ${esc(e.Nama)}</h3>
-    <p style="margin:0"><small>Unggah bagan pertandingan sesuai statusnya. Setelah pertandingan selesai, bagan dapat dipindahkan ke "Sudah Dipertandingkan".</small></p></div>
+    <p style="margin:0"><small>Unggah bagan sebelum dan sesudah pertandingan masing-masing satu file PDF. Untuk mengganti, hapus file lama lalu unggah lagi.</small></p></div>
     ${baganCard('Belum', 'Bagan Belum Dipertandingkan', '⏳')}
     ${baganCard('Sudah', 'Bagan Sudah Dipertandingkan', '✅')}`;
     await reloadBagan();
