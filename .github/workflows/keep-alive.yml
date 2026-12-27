@@ -11,5 +11,7 @@ jobs:
     steps:
       - name: Ping Supabase Table
         run: |
-          curl -s -o /dev/null -w "%{http_code}" "${{ secrets.SUPABASE_URL }}/rest/v1/peserta?select=*&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}"
+          code=$(curl -sS -o /dev/null -w "%{http_code}" "${{ secrets.SUPABASE_URL }}/rest/v1/Peserta?select=ID&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}")
+          echo "HTTP $code"
+          [ "$code" = "200" ]
