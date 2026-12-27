@@ -399,7 +399,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      ${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div>
+      <div class="tbar">${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div></div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
