@@ -90,7 +90,7 @@ async function api(a, p) {
     const resp = await fetch(API_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ a: a, t: T, p: p || {} })
+      body: JSON.stringify({ action: a, token: T, payload: p || {} })
     });
     const r = await resp.json();
     if (r && r.ok) return r.data;
