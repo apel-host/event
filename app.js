@@ -1149,10 +1149,10 @@ function renderJuara() {
   }
   const ada = ks.filter(k => JU.p.some(x => x.KelasID === k.ID));
   const kosong = ks.length - ada.length;
-  $('jl').innerHTML = ada.map(k => {
+  $('jl').innerHTML = (ada.length ? '<p><button class="g" onclick="simpanSemua()">💾 Simpan Semua Kelas</button></p>' : '') + ada.map(k => {
     const pil = Object.keys(pilihanJuara(k.ID)), val = isiJuara(k.ID), id = esc(k.ID);
     const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td><input list="dl_${id}_${i}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"><datalist id="dl_${id}_${i}">${opsiJuara(k.ID, i)}</datalist></td></tr>`).join('');
-    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button></td></tr>${rows}</table></div>
+    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button> <button class="s" onclick="batalKelas('${id}')">Batal</button></td></tr>${rows}</table></div>
       <button class="s g" onclick="tplJuara('${id}')">⬇ Template Excel</button> <button class="s g" onclick="$('up_${id}').click()">📥 Unggah Juara</button><input id="up_${id}" type="file" accept=".xlsx,.xls" style="display:none" onchange="impJuara('${id}',this)"></div>`;
   }).join('') + (ada.length ? '' : '<div class="card"><i>Belum ada kelas yang memiliki peserta.</i></div>')
     + (kosong ? `<p><small>${kosong} kelas tanpa peserta tidak ditampilkan.</small></p>` : '');
@@ -1182,17 +1182,55 @@ function ketikJuara(kid, i, val) {
   JU.d = JU.d || {}; const d = JU.d[kid] || isiJuara(kid).slice(); d[i] = val; JU.d[kid] = d;
   SLOT_JUARA.forEach((m, j) => { const el = $('dl_' + kid + '_' + j); if (j !== i && el) el.innerHTML = opsiJuara(kid, j); });
 }
-async function simpanKelas(kid) {
+/** Isian satu kelas -> {isi} untuk disimpan, atau {salah} bila tidak valid. */
+function susunJuara(kid) {
   const p = pilihanJuara(kid), isi = [], val = isiJuara(kid);
   for (let i = 0; i < SLOT_JUARA.length; i++) {
     const t = String(val[i] || '').trim(); if (!t) continue;
     const key = Object.keys(p).find(k => k.toLowerCase() === t.toLowerCase());
-    if (!key) return toast('Atlet tidak ditemukan di kelas ini: ' + t, 1);
-    if (isi.some(r => r.pesertaId === p[key])) return toast('Atlet dipilih dua kali: ' + t, 1);
+    if (!key) return { salah: 'Atlet tidak ditemukan di kelas ini: ' + t };
+    if (isi.some(r => r.pesertaId === p[key])) return { salah: 'Atlet dipilih dua kali: ' + t };
     isi.push({ peringkat: SLOT_JUARA[i][0], pesertaId: p[key] });
   }
-  if (!isi.length && !(JU.j.some(j => j.KelasID === kid) && confirm('Kosongkan semua juara kelas ini?'))) return;
-  await run('setJuaraKelas', { kelasId: kid, isi: isi }, 'Juara disimpan', async () => { if (JU.d) delete JU.d[kid]; await reloadJuara(); });
+  return { isi: isi };
+}
+async function simpanKelas(kid) {
+  const r = susunJuara(kid);
+  if (r.salah) return toast(r.salah, 1);
+  if (!r.isi.length && !(JU.j.some(j => j.KelasID === kid) && confirm('Kosongkan semua juara kelas ini?'))) return;
+  await run('setJuaraKelas', { kelasId: kid, isi: r.isi }, 'Juara disimpan', async () => { if (JU.d) delete JU.d[kid]; await reloadJuara(); });
+}
+/** Batal: buang isian yang belum disimpan; bila tidak ada, tawarkan menghapus juara yang sudah tersimpan. */
+async function batalKelas(kid) {
+  if (JU.d && JU.d[kid]) { delete JU.d[kid]; renderJuara(); return toast('Isian dibatalkan'); }
+  if (!JU.j.some(j => j.KelasID === kid)) return toast('Tidak ada isian untuk dibatalkan');
+  if (!confirm('Batalkan juara yang sudah tersimpan di kelas ini?')) return;
+  await run('setJuaraKelas', { kelasId: kid, isi: [] }, 'Juara kelas dibatalkan', reloadJuara);
+}
+/** Simpan sekaligus semua kelas yang sudah diisi tetapi belum disimpan (termasuk yang tersembunyi oleh filter). */
+let sedangSimpan = false;
+async function simpanSemua() {
+  if (sedangSimpan) return;
+  const antre = [], lewat = [];
+  Object.keys(JU.d || {}).forEach(kid => {
+    const r = susunJuara(kid);
+    if (r.salah) lewat.push(klabel(byId(D.kelas || [], kid)) + ': ' + r.salah);
+    else if (r.isi.length) antre.push({ kid: kid, isi: r.isi });
+  });
+  if (!antre.length) return lewat.length ? alert(lewat.join('\n')) : toast('Belum ada isian juara baru', 1);
+  if (!confirm('Simpan juara ' + antre.length + ' kelas sekaligus?')) return;
+  sedangSimpan = true;
+  let ok = 0;
+  for (const o of antre) {
+    toast('Menyimpan… ' + (ok + 1) + '/' + antre.length);
+    let berhasil = false;
+    await run('setJuaraKelas', { kelasId: o.kid, isi: o.isi }, '', () => { berhasil = true; });
+    if (!berhasil) break;
+    delete JU.d[o.kid]; ok++;
+  }
+  sedangSimpan = false;
+  await reloadJuara();
+  alert(ok + ' dari ' + antre.length + ' kelas berhasil disimpan.' + (lewat.length ? '\nTidak disimpan:\n' + lewat.slice(0, 15).join('\n') : ''));
 }
 async function tplJuara(kid) {
   const nama = Object.keys(pilihanJuara(kid)), k = byId(D.kelas || [], kid);
