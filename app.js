@@ -402,7 +402,39 @@ async function pickProposal(inp) {
   await run('saveProposal', { eventId: EV, data: await bacaB64(f) }, 'Proposal disimpan', () => { HM = null; return loadProposal(); });
 }
 async function delProposal() { if (confirm('Hapus proposal?')) await run('delProposal', { eventId: EV }, 'Proposal dihapus', () => { HM = null; return loadProposal(); }); }
-async function bacaProposal(id) { dlFile(await run('publicProposal', { eventId: id })); }
+/* Proposal ditampilkan langsung di halaman (PDF.js), juga di ponsel */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function muatPdfJs() {
+  return window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';
+    sc.onload = res; sc.onerror = () => { sc.remove(); rej(new Error('Penampil PDF gagal dimuat')); };
+    document.head.appendChild(sc);
+  });
+}
+async function bacaProposal(id) {
+  const r = await run('publicProposal', { eventId: id }); if (!r) return;
+  const box = document.createElement('div'); box.className = 'pdfv';
+  box.innerHTML = '<div class="pdfb"><b>Proposal Kegiatan</b><span><button class="g">⬇ Unduh</button> <button>✕ Tutup</button></span></div><div class="pdfi"><p>Memuat proposal…</p></div>';
+  const [unduh, tutup] = box.querySelectorAll('button'), isi = box.querySelector('.pdfi');
+  const selesai = () => { box.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', esck); };
+  const esck = e => { if (e.key === 'Escape') selesai(); };
+  unduh.onclick = () => dlFile(r); tutup.onclick = selesai;
+  document.addEventListener('keydown', esck);
+  document.body.appendChild(box); document.body.style.overflow = 'hidden';
+  try {
+    await muatPdfJs();
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)), isEvalSupported: false }).promise;
+    isi.innerHTML = '';
+    for (let i = 1; i <= pdf.numPages && box.isConnected; i++) {
+      const hal = await pdf.getPage(i), lebar = Math.min(isi.clientWidth - 24, 900);
+      const vp = hal.getViewport({ scale: lebar / hal.getViewport({ scale: 1 }).width * Math.min(window.devicePixelRatio || 1, 2) });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = lebar + 'px';
+      isi.appendChild(c);
+      await hal.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch (e) { console.error(e); isi.innerHTML = '<p>Proposal tidak dapat ditampilkan. Gunakan tombol Unduh.</p>'; }
+}
 
 function showAuth() {
   if (T) return keMenu();
