@@ -165,7 +165,7 @@ window.addEventListener('keydown', e => { if (SIBUK && (e.key === 'Enter' || e.k
 /* Enter = pindah ke isian berikutnya; di isian terakhir fokus ke tombol simpan (Enter sekali lagi untuk menyimpan) */
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !t.matches('input, select') || /^(button|submit|file|hidden)$/.test(t.type)) return;
+  if ((e.key !== 'Enter' && e.keyCode !== 13) || e.repeat || e.defaultPrevented || e.isComposing || !t.matches('input, select') || /^(button|submit|file|hidden)$/.test(t.type)) return;
   e.preventDefault();
   isianBerikut(t);
 });
@@ -176,7 +176,7 @@ function isianBerikut(t) {
   const n = isian[isian.indexOf(t) + 1];
   if (n) { n.focus(); if (n.select && n.tagName === 'INPUT') n.select(); return; }
   const b = [...area.querySelectorAll('button:not(.s):not(.r)')].find(x => tampak(x) && t.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
-  if (b) b.focus();
+  if (b) { if (t.closest('.auth')) b.click(); else b.focus(); }   // Login/Daftar: langsung dijalankan
 }
 const API_ENDPOINT = 'https://api.appledesk.my.id';
 const API_GET = ['publicHome', 'publicDashboard', 'publicData', 'publicPoster', 'appLogo', 'hasilPublik', 'hasilPdfPublik'];   // HANYA data publik; aksi lain lewat POST
