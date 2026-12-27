@@ -187,7 +187,7 @@ async function api(a, p) {
   try {
     const pakaiGet = API_GET.indexOf(a) >= 0;
     const url = pakaiGet
-      ? API_ENDPOINT + '?' + new URLSearchParams({ action: a, payload: JSON.stringify(p || {}) }).toString()
+      ? API_ENDPOINT + '?' + new URLSearchParams(Object.assign({ action: a, payload: JSON.stringify(p || {}) }, T ? { nc: Date.now() } : {})).toString()
       : API_ENDPOINT;
     const opt = pakaiGet
       ? { method: 'GET' }
