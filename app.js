@@ -305,7 +305,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`}</div>
+      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button></div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -624,6 +624,74 @@ async function impBaca(t, inp) {
   }
   await loadPub(); go(tab);
   alert(ok + ' baris berhasil diimpor.' + (lewat.length ? '\n' + lewat.length + ' dilewati:\n' + lewat.slice(0, 15).join('\n') : ''));
+}
+/* ---------- Unggah peserta oleh admin (tanpa akun user) ---------- */
+const HEAD_PESERTA = ['Nama Lengkap', 'Tempat Lahir', 'Tanggal Lahir (dd/mm/yyyy)', 'Jenis Kelamin', 'Tinggi (cm)', 'Berat (kg)', 'Kontingen', 'Perguruan', 'Kelas'];
+/** Label kelas event aktif -> ID (label kembar diberi nomor agar tetap bisa dipilih). */
+function labelKelas() {
+  const o = {};
+  (D.kelas || []).filter(l => l.EventID === EV).forEach(l => { let t = klabel(l), n = 2; while (o[t]) t = klabel(l) + ' (' + n++ + ')'; o[t] = l.ID; });
+  return o;
+}
+async function tplPeserta() {
+  const kelas = Object.keys(labelKelas());
+  if (!kelas.length) return toast('Buat kelas pertandingan dulu', 1);
+  try {
+    const E = await loadExcelJS(), wb = new E.Workbook(), ws = wb.addWorksheet('Data', { views: [{ state: 'frozen', ySplit: 1 }] }), dl = wb.addWorksheet('Daftar', { state: 'hidden' });
+    HEAD_PESERTA.forEach((h, i) => {
+      const col = ws.getColumn(i + 1), x = ws.getCell(1, i + 1); col.width = [32, 20, 28, 16, 12, 12, 24, 24, 60][i]; if (i === 2) col.numFmt = '@';
+      x.value = h; x.font = { bold: true, color: { argb: 'FFFFFFFF' } }; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB71C1C' } };
+    });
+    kelas.forEach((k, i) => { dl.getCell(i + 1, 1).value = k; });
+    for (let r = 2; r <= 301; r++) {
+      ws.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Putra,Putri"'], showErrorMessage: true, error: 'Pilih Putra atau Putri.' };
+      ws.getCell(r, 9).dataValidation = { type: 'list', allowBlank: true, formulae: ['Daftar!$A$1:$A$' + kelas.length], showErrorMessage: true, error: 'Pilih kelas dari daftar.' };
+    }
+    dlBlob('template_peserta.xlsx', new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  } catch (e) { toast('Template gagal dibuat: ' + e.message, 1); }
+}
+/** aoa = isi sheet; baris pertama judul kolom. */
+function barisPeserta(aoa, kelas) {
+  const s = v => String(v == null ? '' : v).trim();
+  return aoa.slice(1).map((r, n) => ({ r: r, baris: n + 2 })).filter(o => o.r.some(v => s(v))).map(o => {
+    const r = o.r, jk = s(r[3]).toLowerCase();
+    return { baris: o.baris, nama: s(r[0]), tempatLahir: s(r[1]), tanggalLahir: tglISO(r[2]), jenisKelamin: /^(putra|l|laki)/.test(jk) ? 'Putra' : /^(putri|p|perempuan)/.test(jk) ? 'Putri' : '',
+      tinggi: s(r[4]).replace(',', '.'), berat: s(r[5]).replace(',', '.'), kontingen: s(r[6]), perguruan: s(r[7]), kelasId: kelas[s(r[8])] || '' };
+  });
+}
+async function impPeserta(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  let rows;
+  try {
+    const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), { type: 'array' });
+    const aoa = X.utils.sheet_to_json(wb.Sheets.Data || wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+    if (String((aoa[0] || [])[8]).trim() !== 'Kelas') throw new Error('Gunakan template peserta');
+    rows = barisPeserta(aoa, labelKelas());
+  } catch (e) { inp.value = ''; return toast('File tidak dapat dibaca: ' + e.message, 1); }
+  inp.value = '';
+  if (!rows.length || rows.length > 300) return toast('Isi 1 sampai 300 baris data', 1);
+  if (!confirm('Unggah ' + rows.length + ' baris peserta?')) return;
+  let ok = 0; const lewat = [];
+  for (let i = 0; i < rows.length; i += 50) {
+    toast('Mengunggah… ' + i + '/' + rows.length);
+    const r = await run('importPeserta', { eventId: EV, rows: rows.slice(i, i + 50) });
+    if (!r) break;
+    ok += r.berhasil; lewat.push(...r.dilewati);
+  }
+  go(tab);
+  alert(ok + ' baris berhasil diunggah.' + (lewat.length ? '\n' + lewat.length + ' dilewati:\n' + lewat.slice(0, 15).join('\n') : ''));
+}
+/* ---------- Daftar peserta publik ---------- */
+async function showPesertaPub(id) {
+  const kotak = $('c');
+  const d = await run('pesertaPublik', { eventId: id });
+  if (!d || !kotak.isConnected) return;
+  const g = {}; d.forEach(x => (g[x.Kelas] = g[x.Kelas] || []).push(x));
+  const e = byId((HM && HM.events) || [], id);
+  kotak.innerHTML = `<p><button class="s" onclick="showEvent('${esc(id)}')">← Kembali</button></p><div class="card"><h3 style="margin-top:0">👥 Daftar Peserta · ${esc(e.Nama || '')}</h3><p>${d.length ? d.length + ' pendaftaran kelas' : 'Belum ada peserta.'}</p></div>` +
+    Object.keys(g).sort((a, b) => a.localeCompare(b, 'id')).map((k, i) => `<div class="card"><h4 style="margin-top:0">${i + 1}. ${esc(k)} <small style="color:var(--mut)">(${g[k].length} peserta)</small></h4>${tbl([['No', 'No'], ['Nama Lengkap', 'Nama'], ['Kontingen', 'Kontingen'], ['Perguruan', 'Perguruan']],
+      g[k].sort((a, b) => String(a.Nama).localeCompare(String(b.Nama))).map((x, j) => Object.assign({ No: j + 1 }, x)))}</div>`).join('');
+  window.scrollTo(0, 0);
 }
 /* ---------- Pendaftaran peserta: kelas disaring menurut umur, jenis kelamin & berat ---------- */
 let DPA = [];
@@ -1603,6 +1671,9 @@ const V = {
       <option value="semua">PDF seluruh peserta</option><option value="kontingen">PDF peserta per kontingen</option><option value="rekap">PDF rekap kontingen</option></select></div>
     <div id="pkw" style="display:none"><label>Kontingen</label><select id="pk"><option value="">Semua kontingen (per halaman)</option>${ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div></div>
     <button class="s g" style="margin-top:4px" onclick="exp('pdf')">⬇ Download PDF</button></div>
+    <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;margin-bottom:10px"><b>Unggah Peserta (tanpa akun user)</b>
+    <p style="margin:4px 0"><small>Satu baris untuk satu atlet di satu kelas. Nama, kelas, kontingen, dan perguruan tampil di halaman publik.</small></p>
+    <button class="s g" onclick="tplPeserta()">⬇ Template Excel</button> <button class="s g" onclick="$('impp').click()">📥 Unggah Excel</button><input id="impp" type="file" accept=".xlsx,.xls" style="display:none" onchange="impPeserta(this)"></div>
     ${pTbl(p, r => `<button class="s" onclick="if(confirm('Hapus peserta ini?'))act('delPesertaAdmin',{id:'${r.ID}'},'Dihapus')">Hapus</button>`, true)}</div>`;
   },
   async admin_pkelas() {
