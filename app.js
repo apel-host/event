@@ -127,7 +127,7 @@ function jadwalCard(id, adm) {
   const status = e.Selesai ? 'Event selesai' : !mulai ? 'Tanggal belum diatur' : hari(mulai) > 0 ? 'H-' + hari(mulai) : hari(akhir) >= 0 ? 'Sedang berlangsung' : 'Event selesai';
   const sisa = e.TanggalTutup ? hari(e.TanggalTutup) : null;
   const daftar = e.Selesai || sisa === null ? '' : sisa < 0 ? 'Pendaftaran ditutup' : sisa === 0 ? 'Pendaftaran ditutup hari ini' : 'Pendaftaran ditutup ' + sisa + ' hari lagi';
-  const hasil = !e.Selesai ? '' : adm ? `<button class="g" onclick="openHasil('${esc(e.ID)}')">📊 Hasil Event</button>` : R === 'user' ? juaraBtn(e) : `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>`;
+  const hasil = !e.HasilBuka ? '' : adm ? `<button class="g" onclick="openHasil('${esc(e.ID)}')">📊 Hasil Event</button>` : R === 'user' ? juaraBtn(e) : `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>`;
   return `<div class="card"><h4 style="margin-top:0">Jadwal Event</h4>
     <p style="margin:0 0 10px;font:700 34px/1.1 'Barlow Condensed',sans-serif">${status}</p>
     ${mulai ? `<p style="margin:4px 0">📅 ${tglPanjang(mulai)}${akhir !== mulai ? ' s.d. ' + tglPanjang(akhir) : ''}</p>` : ''}
@@ -209,7 +209,7 @@ async function showHasilPub(id) {
   <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan dapat dilihat di bagian Bagan Pertandingan.</small></p>
   <button class="g" onclick="pdfHasilPub('${esc(d.event.ID)}')">⬇ Download Hasil Event (PDF)</button></div>
   <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Kontingen</h3>${medaliHtml('Kontingen')}</div>
-    <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>
+    ${adaPg() ? `<div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>` : ''}
   <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>${jk.length ? jk.map((o, i) => `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(o.k)}</h4><div class="tw"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${o.l.slice().sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div>`).join('') : '<p><i>Belum ada data juara.</i></p>'}</div>
   ${(d.bob || []).length ? `<div class="card"><h3 style="margin-top:0">🏆 BOB (Best of the Best)</h3>${tbl([['Kelas BOB', 'Kelas'], ['Peringkat', '', j => `${ico[j.Peringkat] || ''} ${ord[j.Peringkat] || esc(j.Peringkat)}`], ['Nama Atlet', 'Nama'], ['Kontingen', 'Kontingen'], ['Perguruan', 'Perguruan']], d.bob.slice().sort((a, b) => a.Kelas.localeCompare(b.Kelas, 'id') || ord[a.Peringkat] - ord[b.Peringkat]))}</div>` : ''}
   ${[['Belum', '⏳ Bagan Sebelum Pertandingan'], ['Sudah', '✅ Bagan Sesudah Pertandingan']].map(([st, jd]) => { const l = (d.bagan || []).filter(x => x.Status === st); return `<div class="card"><h3 style="margin-top:0">${jd}</h3>${l.length ? tbl([['Nama Bagan', 'Nama']], l, x => `<button class="s g" onclick="bacaBagan('${esc(x.ID)}')">📄 Lihat</button>`) : '<p><i>Belum ada bagan.</i></p>'}</div>`; }).join('')}
@@ -324,7 +324,7 @@ async function showEvent(id) {
       <h3 style="margin-top:0">${esc(e.Nama)}</h3><p>📍 ${esc(e.Lokasi || '-')}<br>📅 ${tglPanjang(e.TanggalMulai)} s.d. ${tglPanjang(e.TanggalSelesai || e.TanggalMulai)}
       ${e.TanggalTutup ? '<br>⏳ Batas pendaftaran: ' + tglPanjang(e.TanggalTutup) : ''}${e.KetuaPanitia ? '<br>👤 Ketua Panitia: ' + esc(e.KetuaPanitia) : ''}</p>
       <p style="white-space:pre-wrap">${esc(e.Informasi)}</p>
-      ${e.Selesai ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div>
+      ${e.HasilBuka ? `<button class="g" onclick="showHasilPub('${esc(e.ID)}')">📊 Hasil Event</button>` : ''} ${e.Selesai ? '' : `<button onclick="showAuth()">${T ? 'Buka Menu Saya' : 'Daftar / Masuk'}</button>`} <button class="g" onclick="showPesertaPub('${esc(e.ID)}')">👥 Daftar Peserta</button> <button class="g" onclick="showOverview('${esc(e.ID)}')">📈 Overview</button>${e.Proposal ? ` <button class="g" onclick="bacaProposal('${esc(e.ID)}')">📄 Proposal</button>` : ''}${tombolKontak(e)}</div>
     <aside>${gbr(e, 'dtimg')}</aside></div>
     ${infoEv(HM.pengumuman, e.ID).length ? `<div class="card"><h3 style="margin-top:0">📢 Info Event</h3>${isiInfo(infoEv(HM.pengumuman, e.ID))}</div>` : ''}`);
   $('m').querySelector('.pbody').id = 'c';   // tempat tampilan Hasil Event
@@ -736,7 +736,7 @@ function barisPeserta(aoa, kelas) {
   const s = v => String(v == null ? '' : v).trim();
   return aoa.slice(1).map((r, n) => ({ r: r, baris: n + 2 })).filter(o => o.r.some(v => s(v))).map(o => {
     const r = o.r, jk = s(r[3]).toLowerCase();
-    return { baris: o.baris, nama: s(r[0]), tempatLahir: s(r[1]), tanggalLahir: tglISO(r[2]), jenisKelamin: /^(putra|l|laki)/.test(jk) ? 'Putra' : /^(putri|p|perempuan)/.test(jk) ? 'Putri' : '',
+    return { baris: o.baris, nama: s(r[0]), tempatLahir: s(r[1]), tanggalLahir: tglISO(r[2]) || s(r[2]), jenisKelamin: /^(putra|l|laki)/.test(jk) ? 'Putra' : /^(putri|p|perempuan)/.test(jk) ? 'Putri' : '',
       tinggi: s(r[4]).replace(',', '.'), berat: s(r[5]).replace(',', '.'), kontingen: s(r[6]), perguruan: s(r[7]), kelasId: kelas[s(r[8])] || '' };
   });
 }
@@ -890,10 +890,13 @@ function renderBagan() {
 }
 async function reloadBagan() { BG = (await run('listBagan', { eventId: EV })) || []; renderBagan(); }
 function baganCard(st, judul, ico) {
+  const e = byId(D.events || [], EV), now = new Date();
+  const hariH = !!e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T00:00:00');
+  const boleh = st === 'Belum' ? !(e.TanggalMulai && now >= new Date(e.TanggalMulai + 'T08:00:00')) : hariH;
   return `<div class="card"><h3 style="margin-top:0">${ico} ${judul}</h3>
-  <div class="grid"><div><label>Nama / keterangan bagan (opsional)</label><input id="bn_${st}" placeholder="mis. Kumite -50Kg Putra"></div>
+  ${boleh ? `<div class="grid"><div><label>Nama / keterangan bagan (opsional)</label><input id="bn_${st}" placeholder="mis. Kumite -50Kg Putra"></div>
   <div><label>Pilih file PDF (maks. 6 MB per file, boleh lebih dari satu)</label><input id="bf_${st}" type="file" accept=".pdf,application/pdf" multiple></div></div>
-  <button class="g" onclick="uploadBagan('${st}')">⬆ Upload Bagan</button>
+  <button class="g" onclick="uploadBagan('${st}')">⬆ Upload Bagan</button>` : `<p><i>${st === 'Belum' ? 'Unggah bagan sebelum pertandingan sudah ditutup (batas hari pertama pukul 08.00).' : 'Bagan sesudah pertandingan bisa diunggah mulai hari H.'}</i></p>`}
   <div id="bg_${st}" style="margin-top:12px"></div></div>`;
 }
 const bacaB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('Gagal membaca file')); r.readAsDataURL(f); });
@@ -929,7 +932,7 @@ function pindahBagan(id, st) { run('setBaganStatus', { id: id, status: st }, st 
 function hapusBagan(id) { if (confirm('Hapus bagan ini?')) run('delBagan', { id: id }, 'Bagan dihapus', reloadBagan); }
 
 function openHasil(id) {
-  if (!byId(D.events || [], id).Selesai) return toast('Hasil Event tersedia setelah event selesai', 1);
+  if (!byId(D.events || [], id).HasilBuka) return toast('Hasil Event tersedia mulai hari H', 1);
   EV = id; go('hasil');
 }
 async function pdfHasil() {
@@ -1089,7 +1092,7 @@ function csvBob() {
   dlText('bob_' + slug(byId(D.events || [], EV).Nama) + '.csv', [csvRow(['BOB', 'No', 'Nama', 'Nama Tim', 'Nama Perguruan', 'Kelas'])].concat(rows).join('\r\n'));
 }
 function juaraBtn(e) {
-  return e.Selesai ? `<button class="s g" onclick="openJuara('${e.ID}')">🏅 Lihat Juara &amp; Medali</button>` : '<span class="chip">🏅 Juara &amp; medali tersedia setelah event selesai</span>';
+  return e.HasilBuka ? `<button class="s g" onclick="openJuara('${e.ID}')">🏅 Lihat Juara &amp; Medali</button>` : '<span class="chip">🏅 Juara &amp; medali tersedia mulai hari H</span>';
 }
 function editP(id) { EPID = id; go('pedit'); }
 async function saveP() {
@@ -1145,22 +1148,73 @@ function renderJuara() {
   const ada = ks.filter(k => JU.p.some(x => x.KelasID === k.ID));
   const kosong = ks.length - ada.length;
   $('jl').innerHTML = ada.map(k => {
-    const pk = JU.p.filter(x => x.KelasID === k.ID), jk = JU.j.filter(x => x.KelasID === k.ID), dipakai = {};
-    jk.forEach(x => dipakai[x.PesertaID] = 1);
-    const pil = pk.filter(x => !dipakai[x.ID]);
-    const rows = MEDALI.map(m => {
-      const isi = jk.filter(x => x.Peringkat === m[0]), out = [];
-      for (let i = 0; i < m[3]; i++) {
-        const j = isi[i];
-        out.push(`<tr><td style="white-space:nowrap">${m[1]} ${m[2]}</td><td>${j
-          ? `<b>${esc(j.Nama)}</b> · ${esc(j.Kontingen)} <small>(${esc(j.Perguruan)})</small> <button class="s" onclick="hapusJuara('${j.ID}')">Hapus</button>`
-          : (pil.length ? `<select id="js_${k.ID}_${m[0]}_${i}" style="width:375px;max-width:100%;margin:0"><option value="">-- pilih atlet --</option>${pil.map(x => `<option value="${esc(x.ID)}">${esc(x.NamaLengkap)} · ${esc(x.Kontingen || '-')}</option>`).join('')}</select> <button class="s g" onclick="simpanJuara('${k.ID}','${m[0]}',${i})">Simpan</button>` : '<i>-</i>')}</td></tr>`);
-      }
-      return out.join('');
-    }).join('');
-    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pk.length} peserta)</small></h4><div class="tw"><table>${rows}</table></div></div>`;
+    const pil = Object.keys(pilihanJuara(k.ID)), val = isiJuara(k.ID), id = esc(k.ID);
+    const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td><input list="dl_${id}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"></td></tr>`).join('');
+    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><datalist id="dl_${id}">${pil.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button></td></tr>${rows}</table></div>
+      <button class="s g" onclick="tplJuara('${id}')">⬇ Template Excel</button> <button class="s g" onclick="$('up_${id}').click()">📥 Unggah Juara</button><input id="up_${id}" type="file" accept=".xlsx,.xls" style="display:none" onchange="impJuara('${id}',this)"></div>`;
   }).join('') + (ada.length ? '' : '<div class="card"><i>Belum ada kelas yang memiliki peserta.</i></div>')
     + (kosong ? `<p><small>${kosong} kelas tanpa peserta tidak ditampilkan.</small></p>` : '');
+}
+/* ---------- Isi juara per kelas: cari nama, sekali simpan, atau unggah Excel ---------- */
+const SLOT_JUARA = [['Emas', '🥇 Juara 1 (Emas)'], ['Perak', '🥈 Juara 2 (Perak)'], ['Perunggu', '🥉 Juara 3 (Perunggu)'], ['Perunggu', '🥉 Juara 3 (Perunggu)']];
+/** Label atlet satu kelas -> ID peserta (nama kembar diberi nomor). */
+function pilihanJuara(kid) {
+  const o = {};
+  JU.p.filter(x => x.KelasID === kid).forEach(x => { const d = x.NamaLengkap + ' · ' + (x.Kontingen || '-'); let t = d, n = 2; while (o[t]) t = d + ' (' + n++ + ')'; o[t] = x.ID; });
+  return o;
+}
+function isiJuara(kid) {
+  if (JU.d && JU.d[kid]) return JU.d[kid];
+  const p = pilihanJuara(kid), ke = {};
+  return SLOT_JUARA.map(m => {
+    const n = ke[m[0]] = (ke[m[0]] || 0) + 1, j = JU.j.filter(x => x.KelasID === kid && x.Peringkat === m[0])[n - 1];
+    return j ? Object.keys(p).find(t => p[t] === j.PesertaID) || '' : '';
+  });
+}
+function ketikJuara(kid, i, val) { JU.d = JU.d || {}; const d = JU.d[kid] || isiJuara(kid).slice(); d[i] = val; JU.d[kid] = d; }
+async function simpanKelas(kid) {
+  const p = pilihanJuara(kid), isi = [], val = isiJuara(kid);
+  for (let i = 0; i < SLOT_JUARA.length; i++) {
+    const t = String(val[i] || '').trim(); if (!t) continue;
+    const key = Object.keys(p).find(k => k.toLowerCase() === t.toLowerCase());
+    if (!key) return toast('Atlet tidak ditemukan di kelas ini: ' + t, 1);
+    if (isi.some(r => r.pesertaId === p[key])) return toast('Atlet dipilih dua kali: ' + t, 1);
+    isi.push({ peringkat: SLOT_JUARA[i][0], pesertaId: p[key] });
+  }
+  if (!isi.length && !(JU.j.some(j => j.KelasID === kid) && confirm('Kosongkan semua juara kelas ini?'))) return;
+  await run('setJuaraKelas', { kelasId: kid, isi: isi }, 'Juara disimpan', async () => { if (JU.d) delete JU.d[kid]; await reloadJuara(); });
+}
+async function tplJuara(kid) {
+  const nama = Object.keys(pilihanJuara(kid)), k = byId(D.kelas || [], kid);
+  try {
+    const E = await loadExcelJS(), wb = new E.Workbook(), ws = wb.addWorksheet('Juara'), dl = wb.addWorksheet('Daftar', { state: 'hidden' });
+    ws.getColumn(1).width = 26; ws.getColumn(2).width = 55;
+    nama.forEach((n, i) => { dl.getCell(i + 1, 1).value = n; });
+    dl.getCell('B1').value = kid;
+    const val = isiJuara(kid);
+    [['Peringkat', 'Nama Atlet']].concat(SLOT_JUARA.map((m, i) => [m[1].slice(m[1].indexOf('Juara')), val[i] || ''])).forEach((r, i) => {
+      ws.getCell(i + 1, 1).value = r[0]; ws.getCell(i + 1, 2).value = r[1];
+      if (i) ws.getCell(i + 1, 2).dataValidation = { type: 'list', allowBlank: true, formulae: ['Daftar!$A$1:$A$' + nama.length], showErrorMessage: true, error: 'Pilih dari daftar.' };
+      else ws.getRow(1).font = { bold: true };
+    });
+    ws.getCell('A7').value = klabel(k);
+    dlBlob('juara_' + slug(klabel(k)) + '.xlsx', new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  } catch (e) { toast('Template gagal dibuat: ' + e.message, 1); }
+}
+async function impJuara(kid, inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  let val;
+  try {
+    const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), { type: 'array' });
+    if (!wb.Sheets.Juara || !wb.Sheets.Daftar || (wb.Sheets.Daftar.B1 || {}).v !== kid) throw new Error('Gunakan template milik kelas ini');
+    val = SLOT_JUARA.map((m, i) => String((wb.Sheets.Juara['B' + (i + 2)] || {}).v || '').trim());
+  } catch (e) { inp.value = ''; return toast(e.message, 1); }
+  inp.value = '';
+  if (!val.some(Boolean)) return toast('Nama juara masih kosong', 1);
+  if (!confirm('Simpan juara dari file ini? Isi lama kelas ini akan diganti.')) return;
+  JU.d = JU.d || {}; JU.d[kid] = val;
+  renderJuara();
+  await simpanKelas(kid);
 }
 /** Kelas BOB di halaman Juara & Medali: admin menentukan Juara 1/2/3 dari Juara 1 pada kelompok BOB. Disimpan terpisah (BOBJuara) -> TIDAK dihitung dalam perolehan medali (JU.j tidak disentuh). */
 function renderBobJuara() {
@@ -1194,9 +1248,10 @@ async function simpanBobJuara(bid, pr, i) {
   await run('setBobJuara', { bobId: bid, peringkat: pr, pesertaId: s.value }, 'Juara BOB disimpan', reloadBobJuara);
 }
 function hapusBobJuara(id) { if (confirm('Hapus juara BOB ini?')) run('delBobJuara', { id: id }, 'Juara BOB dihapus', reloadBobJuara); }
+const adaPg = () => JU.j.some(j => j.Perguruan && j.Perguruan !== '-');
 function hitungMedali(by) {
   const g = {};
-  JU.j.forEach(j => { const n = (by === 'Perguruan' ? j.Perguruan : j.Kontingen) || '-', o = g[n] = g[n] || { n: n, Emas: 0, Perak: 0, Perunggu: 0 }; o[j.Peringkat]++; });
+  (by === 'Perguruan' ? JU.j.filter(j => j.Perguruan && j.Perguruan !== '-') : JU.j).forEach(j => { const n = (by === 'Perguruan' ? j.Perguruan : j.Kontingen) || '-', o = g[n] = g[n] || { n: n, Emas: 0, Perak: 0, Perunggu: 0 }; o[j.Peringkat]++; });
   const arr = Object.keys(g).map(k => Object.assign(g[k], { total: g[k].Emas + g[k].Perak + g[k].Perunggu }));
   arr.sort((x, y) => y.Emas - x.Emas || y.Perak - x.Perak || y.Perunggu - x.Perunggu || x.n.localeCompare(y.n, 'id'));
   let r = 0;
@@ -1204,6 +1259,8 @@ function hitungMedali(by) {
   return arr;
 }
 function renderMedali() {
+  const sel = $('jb');
+  if (sel) { const pakai = adaPg() && sel.value === 'Perguruan'; sel.innerHTML = '<option value="Kontingen">Kontingen</option>' + (adaPg() ? '<option value="Perguruan">Perguruan</option>' : ''); if (pakai) sel.value = 'Perguruan'; }
   const by = $('jb') ? $('jb').value : 'Kontingen', m = hitungMedali(by);
   const sum = k => m.reduce((a, x) => a + x[k], 0);
   $('jm').innerHTML = m.length ? `<div class="tw"><table><tr><th>Peringkat</th><th>${by}</th><th>🥇 Emas</th><th>🥈 Perak</th><th>🥉 Perunggu</th><th>Total</th></tr>
@@ -1548,7 +1605,7 @@ const V = {
       <h4 style="margin:0 0 4px">${esc(e.Nama)} ${e.Selesai ? '<span class="chip">Selesai - akses pengguna ditutup</span>' : ''}</h4>
       ${PEMILIK[e.ID] ? `<p style="margin:0 0 4px">👤 Dibuat oleh admin: ${esc(PEMILIK[e.ID])}</p>` : ''}<p style="margin:0 0 4px">📅 ${esc(tglEv(e))}</p>${lokHtml(e)}<p style="margin:0 0 4px">📝 Batas akhir pendaftaran peserta: ${e.TanggalTutup ? esc(tutupTxt(e)) + (e.Tutup ? ' <span class="chip">Pendaftaran ditutup</span>' : '') : '<i>belum diatur</i>'}</p><p style="margin:0 0 8px">${esc(e.Informasi)}</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-      ${e.Selesai ? `<button class="s g" onclick="openHasil('${e.ID}')">📊 Hasil Event</button>` : '<button class="s" disabled style="opacity:.55;cursor:not-allowed" title="Tersedia setelah event selesai">📊 Hasil Event</button>'}
+      ${e.HasilBuka ? `<button class="s g" onclick="openHasil('${e.ID}')">📊 Hasil Event</button>` : '<button class="s" disabled style="opacity:.55;cursor:not-allowed" title="Tersedia mulai hari H">📊 Hasil Event</button>'}
       <button class="s g" onclick="openOv('${e.ID}')">📈 Overview</button>
       <button class="s g" onclick="openP('${e.ID}')">Daftar Peserta</button>
       <button class="s g" onclick="openPK('${e.ID}')">Daftar Nama Peserta per Kelas</button>
@@ -1732,7 +1789,7 @@ const V = {
   },
   async admin_hasil() {
     const e = byId(D.events || [], EV);
-    if (!e.ID || !e.Selesai) { $('c').innerHTML = '<p><button class="s" onclick="go(\'event\')">← Kembali ke Daftar Event</button></p><div class="card"><i>Hasil Event tersedia setelah event selesai.</i></div>'; return; }
+    if (!e.ID || !e.HasilBuka) { $('c').innerHTML = '<p><button class="s" onclick="go(\'event\')">← Kembali ke Daftar Event</button></p><div class="card"><i>Hasil Event tersedia mulai hari H.</i></div>'; return; }
     const [pp, jj] = await Promise.all([run('allPeserta'), run('listJuara', { eventId: EV })]);
     JU = { p: (pp || []).filter(x => x.EventID === EV), j: jj || [] };
     const ord = { Emas: 1, Perak: 2, Perunggu: 3 }, ico = { Emas: '🥇', Perak: '🥈', Perunggu: '🥉' };
@@ -1745,7 +1802,7 @@ const V = {
     <p style="margin:0 0 8px"><small>Berisi Daftar Perolehan Medali, Daftar Juara per Kelas dan Daftar Peserta per Kelas. File PDF (A4 portrait) juga mencantumkan nama Bagan Pertandingan sebelum dan sesudah dipertandingkan. File bagan PDF diunduh terpisah dari menu Bagan.</small></p>
     <button class="g" onclick="pdfHasil()">⬇ Download Hasil Event (PDF)</button></div>
     <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Kontingen</h3>${medaliHtml('Kontingen')}</div>
-    <div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>
+    ${adaPg() ? `<div class="card"><h3 style="margin-top:0">🏅 Daftar Perolehan Medali Berdasarkan Perguruan</h3>${medaliHtml('Perguruan')}</div>` : ''}
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>${juaraKelas.length ? juaraKelas.map((k, i) => `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(klabel(k))}</h4><div class="tw"><table><tr><th style="width:90px">Peringkat</th><th>Nama Atlet</th><th>Kontingen</th><th>Perguruan</th></tr>${JU.j.filter(j => j.KelasID === k.ID).sort((x, y) => ord[x.Peringkat] - ord[y.Peringkat]).map(j => `<tr><td>${ico[j.Peringkat]} ${ord[j.Peringkat]}</td><td>${esc(j.Nama)}</td><td>${esc(j.Kontingen)}</td><td>${esc(j.Perguruan)}</td></tr>`).join('')}</table></div>`).join('') : '<p><i>Belum ada data juara.</i></p>'}</div>
     <div class="card"><h3 style="margin-top:0">🥋 Daftar Peserta per Kelas</h3>${pesertaKelas.length ? pesertaKelas.map((k, i) => { const l = JU.p.filter(x => x.KelasID === k.ID).sort((a, b) => String(a.NamaLengkap).localeCompare(String(b.NamaLengkap))); return `<h4 style="margin:12px 0 6px">${i + 1}. ${esc(klabel(k))} <small style="color:var(--mut)">(${l.length} peserta)</small></h4>${tbl([['No', '', r => r._n], ['Nama Lengkap', 'NamaLengkap'], ['Tempat, Tanggal Lahir', '', r => esc([String(r.TempatLahir || '').trim(), tgl(r.TanggalLahir)].filter(Boolean).join(', '))], ['Nama Tim', 'Kontingen'], ['Nama Perguruan', 'Perguruan']], l.map((r, j) => Object.assign({}, r, { _n: j + 1 })))}`; }).join('') : '<p><i>Belum ada peserta.</i></p>'}</div>`;
   },
@@ -1762,7 +1819,7 @@ const V = {
     <div id="pkw" style="display:none"><label>Kontingen</label><select id="pk"><option value="">Semua kontingen (per halaman)</option>${ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div></div>
     <button class="s g" style="margin-top:4px" onclick="exp('pdf')">⬇ Download PDF</button></div>
     <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;margin-bottom:10px"><b>Unggah Peserta (tanpa akun user)</b>
-    <p style="margin:4px 0"><small>Satu baris untuk satu atlet di satu kelas. Nama, kelas, kontingen, dan perguruan tampil di halaman publik.</small></p>
+    <p style="margin:4px 0"><small>Satu baris untuk satu atlet di satu kelas. Tanggal lahir dan perguruan boleh kosong (tanggal lahir diisi otomatis 31 Desember sesuai kelompok umur). Nama, kelas, kontingen, dan perguruan tampil di halaman publik.</small></p>
     <button class="s g" onclick="tplPeserta()">⬇ Template Excel</button> <button class="s g" onclick="$('impp').click()">📥 Unggah Excel</button><input id="impp" type="file" accept=".xlsx,.xls" style="display:none" onchange="impPeserta(this)"></div>
     ${pTbl(p, r => `<button class="s" onclick="if(confirm('Hapus peserta ini?'))act('delPesertaAdmin',{id:'${r.ID}'},'Dihapus')">Hapus</button>`, true)}</div>`;
   },
@@ -1796,7 +1853,7 @@ const V = {
   async user_juara() {
     const e = byId(D.events || [], EV), back = '<p><button class="s" onclick="go(\'info\')">← Kembali ke Info Kejuaraan</button></p>';
     if (!e.ID) { $('c').innerHTML = back + '<div class="card"><i>Event tidak ditemukan.</i></div>'; return; }
-    if (!e.Selesai) { $('c').innerHTML = back + '<div class="card"><i>Juara &amp; medali baru dapat dilihat setelah event selesai.</i></div>'; return; }
+    if (!e.HasilBuka) { $('c').innerHTML = back + '<div class="card"><i>Juara &amp; medali baru dapat dilihat mulai hari H.</i></div>'; return; }
     const kat = (D.kategori || []).filter(k => k.EventID === EV);
     const [jj, bb] = await Promise.all([run('listJuara', { eventId: EV }), run('listBob', { eventId: EV })]);
     JU = { p: [], j: jj || [], b: bb || { kandidat: [], bob: [] } };
