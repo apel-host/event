@@ -83,15 +83,20 @@ function sibuk(n) {
 }
 window.addEventListener('keydown', e => { if (SIBUK && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); } }, true);
 const API_ENDPOINT = 'https://api.appledesk.my.id';
+const API_GET = ['publicHome', 'publicDashboard', 'publicData', 'publicPoster', 'appLogo', 'hasilPublik', 'hasilPdfPublik', 'me', 'eventSaya', 'getProfile', 'listAkses', 'myAkses', 'listBagan', 'getBagan', 'getLogo', 'getBukti', 'listBob', 'allPeserta', 'listJuara', 'myAtlet', 'myPeserta', 'notif', 'kontak'];
+
 async function api(a, p) {
   const kunci = API_LATAR.indexOf(a) < 0;
   if (kunci) sibuk(1);
   try {
-    const resp = await fetch(API_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: a, token: T, payload: p || {} })
-    });
+    const pakaiGet = API_GET.indexOf(a) >= 0;
+    const url = pakaiGet
+      ? API_ENDPOINT + '?' + new URLSearchParams({ action: a, token: T || '', payload: JSON.stringify(p || {}) }).toString()
+      : API_ENDPOINT;
+    const opt = pakaiGet
+      ? { method: 'GET' }
+      : { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: a, token: T, payload: p || {} }) };
+    const resp = await fetch(url, opt);
     const r = await resp.json();
     if (r && r.ok) return r.data;
     throw new Error((r && r.error) || 'Server tidak memberi jawaban, coba lagi');
