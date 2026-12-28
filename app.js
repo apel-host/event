@@ -554,14 +554,19 @@ async function bacaBagan(id) {
   const r = await run('publicBagan', { id: id }); if (!r) return;
   if (r.mime === 'application/pdf') lihatPdf(r, 'Bagan Pertandingan'); else dlFile(r);
 }
+/* Cetak: hanya halaman PDF yang sedang dibuka */
+document.head.insertAdjacentHTML('beforeend', `<style>@page mendatar{size:A4 landscape;margin:0}@page tegak{size:A4 portrait;margin:0}
+@media print{body:has(.pdfv){overflow:visible!important;background:#fff!important;margin:0;padding:0}body:has(.pdfv)>:not(.pdfv){display:none!important}
+.pdfv{position:static!important;display:block!important;height:auto!important;background:#fff!important}.pdfb{display:none!important}.pdfi{display:block!important;overflow:visible!important;height:auto!important;padding:0!important}
+.pdfi canvas{display:block;width:100%!important;height:auto!important;max-height:100vh;object-fit:contain;margin:0!important;box-shadow:none!important;break-after:page}.pdfi canvas:last-child{break-after:auto}}</style>`);
 async function lihatPdf(r, judul) {
   if (!r) return;
   const box = document.createElement('div'); box.className = 'pdfv';
-  box.innerHTML = `<div class="pdfb"><b>${judul}</b><span><button class="g">⬇ Unduh</button> <button>✕ Tutup</button></span></div><div class="pdfi"><p>Memuat file…</p></div>`;
-  const [unduh, tutup] = box.querySelectorAll('button'), isi = box.querySelector('.pdfi');
+  box.innerHTML = `<div class="pdfb"><b>${judul}</b><span><button class="g">⬇ Unduh</button> <button class="g" disabled>🖨️ Cetak</button> <button>✕ Tutup</button></span></div><div class="pdfi"><p>Memuat file…</p></div>`;
+  const [unduh, cetak, tutup] = box.querySelectorAll('button'), isi = box.querySelector('.pdfi');
   const selesai = () => { box.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', esck); };
   const esck = e => { if (e.key === 'Escape') selesai(); };
-  unduh.onclick = () => dlFile(r); tutup.onclick = selesai;
+  unduh.onclick = () => dlFile(r); tutup.onclick = selesai; cetak.onclick = () => window.print();
   document.addEventListener('keydown', esck);
   document.body.appendChild(box); document.body.style.overflow = 'hidden';
   try {
@@ -573,9 +578,11 @@ async function lihatPdf(r, judul) {
       const hal = await pdf.getPage(i), lebar = Math.min(isi.clientWidth - 24, 900);
       const vp = hal.getViewport({ scale: lebar / hal.getViewport({ scale: 1 }).width * Math.min(window.devicePixelRatio || 1, 2) });
       const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = lebar + 'px';
+      c.style.page = vp.width > vp.height ? 'mendatar' : 'tegak';   // orientasi cetak tiap halaman
       isi.appendChild(c);
       await hal.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
     }
+    cetak.disabled = false;   // aktif setelah semua halaman siap
   } catch (e) { console.error(e); isi.innerHTML = '<p>File tidak dapat ditampilkan. Gunakan tombol Unduh.</p>'; }
 }
 
