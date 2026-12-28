@@ -1411,8 +1411,8 @@ function renderJuara() {
   const kosong = ks.length - berpeserta.length;
   $('jl').innerHTML = (ada.length ? '<p><button class="g" onclick="simpanSemua()">💾 Simpan Semua Kelas</button></p>' : '') + ada.map(k => {
     const pil = Object.keys(pilihanJuara(k.ID)), val = isiJuara(k.ID), id = esc(k.ID);
-    const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td><input list="dl_${id}_${i}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"><datalist id="dl_${id}_${i}">${opsiJuara(k.ID, i)}</datalist></td></tr>`).join('');
-    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><div class="tw"><table><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button> <button class="s" onclick="batalKelas('${id}')">Batal</button></td></tr>${rows}</table></div>
+    const rows = SLOT_JUARA.map((m, i) => `<tr><td style="white-space:nowrap">${m[1]}</td><td>${matchMedia('(max-width:700px)').matches ? `<select onchange="ketikJuara('${id}',${i},this.value)"><option value="">-- pilih atlet --</option>${pil.map(n => `<option${n === val[i] ? ' selected' : ''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>` : `<input list="dl_${id}_${i}" value="${esc(val[i])}" placeholder="ketik nama atlet…" autocomplete="off" style="width:375px;max-width:100%;margin:0" oninput="ketikJuara('${id}',${i},this.value)"><datalist id="dl_${id}_${i}">${opsiJuara(k.ID, i)}</datalist>`}</td></tr>`).join('');
+    return `<div class="card"><h4 style="margin:0 0 6px">${esc(klabel(k))} <small style="color:var(--mut)">(${pil.length} peserta)</small></h4><div class="tw"><table class="jhp"><tr><td></td><td><button class="g" onclick="simpanKelas('${id}')">Simpan</button> <button class="s" onclick="batalKelas('${id}')">Batal</button></td></tr>${rows}</table></div>
       <button class="s g" onclick="tplJuara('${id}')">⬇ Template Excel</button> <button class="s g" onclick="$('up_${id}').click()">📥 Unggah Juara</button><input id="up_${id}" type="file" accept=".xlsx,.xls" style="display:none" onchange="impJuara('${id}',this)"></div>`;
   }).join('') + (ada.length ? '' : '<div class="card"><i>' + (berpeserta.length ? 'Tidak ada kelas dengan status ini.' : 'Belum ada kelas yang memiliki peserta.') + '</i></div>')
     + (kosong ? `<p><small>${kosong} kelas tanpa peserta tidak ditampilkan.</small></p>` : '');
@@ -1610,6 +1610,26 @@ function gambarNama(teks, ukMaks, lebarMaks) {
   x.fillText(teks, kiri, atas);
   return { png: c.toDataURL('image/png'), w: c.width / K, h: c.height / K, kiri: kiri / K, bawah: (c.height - atas) / K, lebar: lebar / K };
 }
+const URL_CEK = 'https://appledesk.my.id/';
+const QR_URL = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+async function pasangKodeQr(daftar) {
+  if (!window.qrcode) await new Promise((ok, gagal) => {
+    const s = document.createElement('script');
+    s.src = QR_URL; s.onload = ok; s.onerror = () => { s.remove(); gagal(new Error('Gagal memuat pembuat QR, periksa internet')); };
+    document.head.appendChild(s);
+  });
+  const acara = byId(D.events || [], EV).Nama;
+  const token = await api('signPiagam', { list: daftar.map(d => ({ nama: d.nama, isi: d.isi, acara: d.acara || acara })) });
+  daftar.forEach((d, i) => d.qr = URL_CEK + '?cek=' + token[i]);
+}
+function gambarQr(hal, teks) {
+  const q = window.qrcode(0, 'M'); q.addData(teks); q.make();
+  const n = q.getModuleCount(), sisi = 84, m = sisi / n, x0 = 36, y0 = 40;
+  hal.drawRectangle({ x: x0 - 5, y: y0 - 5, width: sisi + 10, height: sisi + 10, color: PDFLib.rgb(1, 1, 1) });
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++)
+    if (q.isDark(r, k)) hal.drawRectangle({ x: x0 + k * m, y: y0 + sisi - (r + 1) * m, width: m, height: m, color: PDFLib.rgb(0, 0, 0) });
+  hal.drawText('Scan untuk verifikasi', { x: x0, y: y0 - 16, size: 8 });
+}
 async function buatPiagam(daftar, jarakMm, latar, judul) {
   await loadPdfLib();
   const pdf = await PDFLib.PDFDocument.create(), W = 841.89, H = 595.28;
@@ -1627,6 +1647,7 @@ async function buatPiagam(daftar, jarakMm, latar, judul) {
     };
     if (judul) tengah(judul, 30, Math.min(H - 40, H - atas + 60), tebal);
     if (d.acara) tengah(d.acara, 16, H - atas - 98, font);
+    if (d.qr) gambarQr(hal, d.qr);
     const g = gambarNama(bersih(d.nama), 44, W - 100), dasar = H - atas, awal = (W - g.lebar) / 2;
     hal.drawImage(await pdf.embedPng(g.png), { x: awal - g.kiri, y: dasar - g.bawah, width: g.w, height: g.h });
     hal.drawLine({ start: { x: awal, y: dasar - 4 }, end: { x: awal + g.lebar, y: dasar - 4 }, thickness: 1.2 });   // garis bawah nama
@@ -1672,6 +1693,7 @@ async function cetakPiagam() {
   const f = $('pgb').files[0], mm = Math.min(170, Math.max(20, Number($('pgy').value) || 90));
   try {
     const latar = f ? { png: f.type === 'image/png', data: await f.arrayBuffer() } : null;
+    if ($('pgq').checked) await pasangKodeQr(daftar);
     lihatPdf({ b64: await buatPiagam(daftar, mm, latar, $('pgj').checked ? (jenis === 'prestasi' ? 'PIAGAM PRESTASI' : 'PIAGAM PENGHARGAAN') : ''), name: 'piagam_' + jenis + '.pdf', mime: 'application/pdf' }, 'Piagam');
   } catch (e) { console.error(e); toast('Piagam gagal dibuat: ' + e.message, 1); }
 }
@@ -2169,6 +2191,7 @@ const V = {
     <div id="pgm" style="display:none"><label>Peran</label><input id="pgp" list="pgpl" value="Panitia"><datalist id="pgpl"><option value="Panitia"><option value="Wasit"><option value="Juri"><option value="Wasit Juri"></datalist>
     <label>Nama (satu nama per baris)</label><textarea id="pgn" rows="6"></textarea></div>
     <label><input id="pgj" type="checkbox" checked style="width:auto"> Cetak judul piagam</label>
+    <label><input id="pgq" type="checkbox" checked style="width:auto"> Cetak QR verifikasi</label>
     <button onclick="cetakPiagam()">📜 Buat Piagam</button></div>
     <div class="card"><h3 style="margin-top:0">🥇 Daftar Juara per Kelas</h3>
     <p style="margin:0 0 8px"><small>Pilih atlet untuk Juara 1 (Emas), Juara 2 (Perak) dan Juara 3 (Perunggu, maksimal 2 atlet) di setiap kelas. Hanya atlet yang terdaftar di kelas tersebut yang bisa dipilih.</small></p>
@@ -2603,3 +2626,17 @@ new MutationObserver(pgPindai).observe(document.body, { childList: true, subtree
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
   if (!e.target.closest('.pg')) document.querySelectorAll('#c .pg').forEach(b => { if (e.target.type !== 'checkbox') b.pgUlang(); });
 }));
+
+/* ---------- Verifikasi piagam dari kode QR: ?cek=... ---------- */
+(async () => {
+  const t = new URLSearchParams(location.search).get('cek');
+  if (!t) return;
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,10,25,.94);display:flex;align-items:center;justify-content:center;padding:16px';
+  const isi = h => el.innerHTML = `<div style="background:#fff;color:#111;border-radius:16px;padding:24px;max-width:420px;width:100%;text-align:center">${h}<p><button class="g" onclick="location.href=location.pathname">Tutup</button></p></div>`;
+  document.body.appendChild(el); isi('<p>Memeriksa piagam…</p>');
+  try {
+    const d = await api('cekPiagam', { t });
+    isi(`<h2 style="color:#15803d">✅ Piagam Asli</h2><h3>${esc(d.nama)}</h3><p>${esc(d.isi)}</p><p><b>${esc(d.acara)}</b></p>`);
+  } catch (e) { isi(`<h2 style="color:#b91c1c">❌ Tidak Valid</h2><p>${esc(e.message)}</p>`); }
+})();
