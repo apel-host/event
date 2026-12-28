@@ -921,6 +921,79 @@ async function kuitansi(id) {
     lihatPdf({ b64: await pdf.saveAsBase64(), name: 'kuitansi_' + String(r.Kontingen).replace(/[^\w-]+/g, '_') + '.pdf', mime: 'application/pdf' }, 'Kuitansi');
   } catch (err) { console.error(err); toast('Kuitansi gagal dibuat: ' + err.message, 1); }
 }
+/* ---------- Kartu peserta & daftar ulang ---------- */
+async function kartuPeserta() {
+  const d = await run('daftarUlang', { eventId: EV });
+  if (!d || !d.length) return toast('Belum ada peserta', 1);
+  try {
+    await loadPdfLib(); await muatQr();
+    const pdf = await PDFLib.PDFDocument.create(), acara = byId(D.events || [], EV).Nama;
+    const f = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), tb = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
+    let hal;
+    d.forEach((p, i) => {
+      if (i % 8 === 0) hal = pdf.addPage([595.28, 841.89]);
+      const x = 20 + (i % 2) * 280, y = 841.89 - 210 - Math.floor((i % 8) / 2) * 203;
+      const tulis = (t, dy, u, font, lebar) => {
+        const v = String(t).replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+        hal.drawText(v, { x: x + 10, y: y + dy, font, size: Math.min(u, u * lebar / font.widthOfTextAtSize(v, u)) });
+      };
+      hal.drawRectangle({ x, y, width: 275, height: 195, borderWidth: 1, borderColor: PDFLib.rgb(0.5, 0.5, 0.5) });
+      tulis('KARTU PESERTA', 176, 9, tb, 255); tulis(acara, 162, 10, f, 255);
+      tulis(p.nama, 138, 16, tb, 255); tulis(p.kontingen, 122, 11, f, 255);
+      p.kelas.slice(0, 5).forEach((k, n) => tulis(k.nama, 98 - n * 14, 9, f, 160));
+      gambarQr(hal, 'DU:' + p.id, x + 182, y + 14, 80, '');
+    });
+    lihatPdf({ b64: await pdf.saveAsBase64(), name: 'kartu_peserta.pdf', mime: 'application/pdf' }, 'Kartu Peserta');
+  } catch (e) { console.error(e); toast('Kartu gagal dibuat: ' + e.message, 1); }
+}
+async function layarUlang() {
+  let d = await run('daftarUlang', { eventId: EV });
+  if (!d) return;
+  const box = document.createElement('div'); box.className = 'pdfv';
+  box.innerHTML = `<div class="pdfb"><b>Daftar Ulang & Timbang</b><span><button class="g">📷 Pindai</button> <button>✕ Tutup</button></span></div>
+    <div class="pdfi" style="display:block;overflow:auto"><div style="max-width:480px;margin:auto"><div id="duCam"></div><p id="duJml"></p>
+    <input id="duCari" placeholder="Pindai kartu atau ketik nama…" list="duList" autocomplete="off"><datalist id="duList">${d.map(p => `<option value="${esc(p.nama + ' · ' + p.kontingen)}">`).join('')}</datalist><div id="duHasil"></div></div></div>`;
+  document.body.appendChild(box);
+  const [pindai, tutup] = box.querySelectorAll('.pdfb button');
+  let kamera = null;
+  const stop = async () => { const k = kamera; kamera = null; if (k) try { await k.stop(); k.clear(); } catch (e) { console.error(e); } };
+  const hitung = () => $('duJml').textContent = `Sudah daftar ulang: ${d.filter(p => p.ulang).length} dari ${d.length} atlet`;
+  const tampil = p => {
+    const cek = () => {
+      const b = Number($('duBerat').value);
+      $('duCek').innerHTML = p.kelas.map(k => `<div>${!(k.min || k.max) ? '➖' : !b ? '⏳' : (k.min && b < k.min) || (k.max && b > k.max) ? '❌' : '✅'} ${esc(k.nama)}</div>`).join('');
+    };
+    $('duHasil').innerHTML = `<div class="card"><h3>${esc(p.nama)}</h3><p>${esc(p.kontingen)}${p.ulang ? `<br><b>Sudah daftar ulang ${esc(p.ulang.jam)}</b>` : ''}</p><label>Berat timbang (kg)</label><input id="duBerat" type="number" step="0.1" inputmode="decimal" value="${p.ulang && p.ulang.berat || ''}"><div id="duCek"></div><p><button class="g" id="duSimpan">✔ Simpan Hadir</button></p></div>`;
+    $('duBerat').oninput = cek; cek();
+    $('duSimpan').onclick = async () => {
+      const berat = Number($('duBerat').value) || 0;
+      try {
+        await api('simpanUlang', { eventId: EV, id: p.id, berat });
+        d = await api('daftarUlang', { eventId: EV }); hitung();
+        $('duHasil').innerHTML = ''; $('duCari').value = ''; toast('Daftar ulang tersimpan');
+      } catch (e) { toast(e.message, 1); }
+    };
+  };
+  hitung();
+  $('duCari').oninput = e => { const p = d.find(x => x.nama + ' · ' + x.kontingen === e.target.value); if (p) tampil(p); };
+  tutup.onclick = async () => { await stop(); box.remove(); };
+  pindai.onclick = async () => {
+    if (kamera) return stop();
+    try {
+      if (!window.Html5Qrcode) await new Promise((ok, gagal) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js'; s.onload = ok; s.onerror = gagal;
+        document.head.appendChild(s);
+      });
+      kamera = new Html5Qrcode('duCam');
+      await kamera.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, teks => {
+        const p = d.find(x => x.ids.some(i => teks === 'DU:' + i));
+        if (!p) return toast('Kartu tidak dikenal untuk event ini', 1);
+        stop(); tampil(p);
+      });
+    } catch (e) { console.error(e); kamera = null; toast('Kamera tidak bisa dibuka. Cari lewat nama', 1); }
+  };
+}
 async function tplPeserta() {
   const kelas = Object.keys(labelKelas());
   if (!kelas.length) return toast('Buat kelas pertandingan dulu', 1);
@@ -1667,12 +1740,15 @@ function gambarNama(teks, ukMaks, lebarMaks) {
 }
 const URL_CEK = 'https://appledesk.my.id/';
 const QR_URL = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
-async function pasangKodeQr(daftar) {
+async function muatQr() {
   if (!window.qrcode) await new Promise((ok, gagal) => {
     const s = document.createElement('script');
     s.src = QR_URL; s.onload = ok; s.onerror = () => { s.remove(); gagal(new Error('Gagal memuat pembuat QR, periksa internet')); };
     document.head.appendChild(s);
   });
+}
+async function pasangKodeQr(daftar) {
+  await muatQr();
   const acara = byId(D.events || [], EV).Nama;
   const token = await api('signPiagam', { list: daftar.map(d => ({ nama: d.nama, isi: d.isi, acara: d.acara || acara })) });
   daftar.forEach((d, i) => d.qr = URL_CEK + '?cek=' + token[i]);
@@ -2313,7 +2389,7 @@ const V = {
     <button class="s g" style="margin-top:4px" onclick="exp('pdf')">⬇ Download PDF</button></div>
     <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;margin-bottom:10px"><b>Unggah Peserta (tanpa akun user)</b>
     <p style="margin:4px 0"><small>Satu baris untuk satu atlet di satu kelas. Tanggal lahir dan perguruan boleh kosong (tanggal lahir diisi otomatis 31 Desember sesuai kelompok umur). Nama, kelas, kontingen, dan perguruan tampil di halaman publik.</small></p>
-    <button class="s g" onclick="tplPeserta()">⬇ Template Excel</button> <button class="s g" onclick="$('impp').click()">📥 Unggah Excel</button><button class="s" onclick="periksaData()">🔍 Periksa Data</button> <input id="impp" type="file" accept=".xlsx,.xls" style="display:none" onchange="impPeserta(this)"></div>
+    <button class="s g" onclick="tplPeserta()">⬇ Template Excel</button> <button class="s g" onclick="$('impp').click()">📥 Unggah Excel</button><button class="s g" onclick="kartuPeserta()">🪪 Kartu Peserta</button> <button class="s g" onclick="layarUlang()">📷 Daftar Ulang</button> <button class="s" onclick="periksaData()">🔍 Periksa Data</button> <input id="impp" type="file" accept=".xlsx,.xls" style="display:none" onchange="impPeserta(this)"></div>
     ${pTbl(p, r => `<button class="s" onclick="tanya('Hapus peserta ini?').then(y=>y&&act('delPesertaAdmin',{id:'${r.ID}'},'Dihapus'))">Hapus</button>`, true)}</div>`;
   },
   async admin_pkelas() {
