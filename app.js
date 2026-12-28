@@ -873,6 +873,50 @@ function labelKelas() {
   (D.kelas || []).filter(l => l.EventID === EV).forEach(l => { let t = klabel(l), n = 2; while (o[t]) t = klabel(l) + ' (' + n++ + ')'; o[t] = l.ID; });
   return o;
 }
+async function periksaData() {
+  const h = await run('periksaPeserta', { eventId: EV });
+  if (!h) return;
+  const box = document.createElement('div'); box.className = 'pdfv';
+  box.innerHTML = `<div class="pdfb"><b>Periksa Data Peserta</b><span><button>✕ Tutup</button></span></div><div class="pdfi" style="display:block;overflow:auto"><div class="card">${h.length ? `<p>${h.length} hal perlu dicek.</p>` + tbl([['Nama', 'Nama'], ['Kontingen', 'Kontingen'], ['Kelas', 'Kelas'], ['Masalah', 'Masalah']], h) : '<p>✅ Tidak ditemukan masalah.</p>'}</div></div>`;
+  box.querySelector('button').onclick = () => box.remove();
+  document.body.appendChild(box);
+}
+/* ---------- Rekap pembayaran & kuitansi ---------- */
+let BYR = [];
+const statusBayar = r => r.Akses === 'Disetujui' ? 'Lunas' : r.Akses === 'Menunggu' ? 'Menunggu verifikasi' : 'Belum bayar';
+function rekapBayar(u, e) {
+  const biaya = Number(e.BiayaKontingen) || 0;
+  if (!biaya) return '';
+  BYR = u.filter(r => r.Akses !== 'Belum' || r.Jml > 0);
+  const jml = st => BYR.filter(r => statusBayar(r) === st).length;
+  return `<div class="card"><h3>💳 Rekap Pembayaran</h3><p>${['Lunas', 'Menunggu verifikasi', 'Belum bayar'].map(st => `${st}: <b>${jml(st)}</b> (${rp(jml(st) * biaya)})`).join(' · ')}</p>
+  ${tbl([['Kontingen', 'Kontingen'], ['Penanggung Jawab', 'Nama'], ['Peserta', 'Jml'], ['Status', '', r => statusBayar(r)], ['Kuitansi', '', r => r.Akses === 'Disetujui' ? `<button class="s g" onclick="kuitansi('${esc(r.ID)}')">🧾 PDF</button>` : '-']], BYR)}</div>`;
+}
+function terbilang(n) {
+  const a = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  const t = x => x < 12 ? a[x] : x < 20 ? t(x - 10) + ' belas' : x < 100 ? t(Math.floor(x / 10)) + ' puluh ' + t(x % 10) : x < 200 ? 'seratus ' + t(x - 100)
+    : x < 1000 ? t(Math.floor(x / 100)) + ' ratus ' + t(x % 100) : x < 2000 ? 'seribu ' + t(x - 1000) : x < 1e6 ? t(Math.floor(x / 1000)) + ' ribu ' + t(x % 1000) : t(Math.floor(x / 1e6)) + ' juta ' + t(x % 1e6);
+  return t(n).replace(/\s+/g, ' ').trim() + ' rupiah';
+}
+async function kuitansi(id) {
+  try {
+    await loadPdfLib();
+    const r = BYR.find(x => x.ID === id), e = byId(D.events || [], EV), biaya = Number(e.BiayaKontingen) || 0;
+    const pdf = await PDFLib.PDFDocument.create(), hal = pdf.addPage([595.28, 419.53]);
+    const f = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), tb = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
+    const tulis = (t, x, y, u, font) => {
+      const v = String(t).replace(/[^\x20-\x7E\xA0-\xFF]/g, ''), ff = font || f;
+      hal.drawText(v, { x, y, font: ff, size: Math.min(u || 11, (u || 11) * (560 - x) / ff.widthOfTextAtSize(v, u || 11)) });
+    };
+    tulis('KUITANSI', 40, 372, 20, tb); tulis(e.Nama, 40, 352, 12);
+    tulis('No: ' + String(id).slice(-6).toUpperCase() + '/' + String(EV).slice(-4).toUpperCase(), 420, 372);
+    [['Diterima dari', r.Nama], ['Kontingen', r.Kontingen], ['Jumlah', rp(biaya)], ['Terbilang', terbilang(biaya)], ['Untuk pembayaran', 'Biaya kontingen']]
+      .forEach((b, i) => { tulis(b[0], 40, 305 - i * 26); tulis(': ' + b[1], 160, 305 - i * 26, 11, i === 2 ? tb : f); });
+    tulis('Dicetak: ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 380, 150);
+    tulis('Ketua Panitia,', 380, 132); tulis(e.KetuaPanitia || '(..............................)', 380, 60, 11, tb);
+    lihatPdf({ b64: await pdf.saveAsBase64(), name: 'kuitansi_' + String(r.Kontingen).replace(/[^\w-]+/g, '_') + '.pdf', mime: 'application/pdf' }, 'Kuitansi');
+  } catch (err) { console.error(err); toast('Kuitansi gagal dibuat: ' + err.message, 1); }
+}
 async function tplPeserta() {
   const kelas = Object.keys(labelKelas());
   if (!kelas.length) return toast('Buat kelas pertandingan dulu', 1);
@@ -2107,7 +2151,7 @@ const V = {
     <p><i>📝 Batas akhir pendaftaran peserta: ${batasDaftar(e) ? esc(tutupTxt(e)) + (e.Tutup ? ' (sudah lewat)' : '') : 'belum diatur'}.${e.Tutup ? ' Setelah batas, user hanya bisa menambah peserta jika Anda menekan <b>Buka Pendaftaran</b> atau memberi akses ulang.' : ''}</i></p>
     ${tbl([['Nama', 'Nama'], ['Email', 'Email'], ['Kontingen', 'Kontingen'], ['Status Akses', '', r => bdg(r.Akses)], ['Bukti Transfer', '', r => r.Bukti ? `<button class="s" onclick="lihatBukti('${r.ID}')">🧾 Lihat</button>` : (Number(e.BiayaKontingen) > 0 ? '<small>belum ada</small>' : '—')], ['Pendaftaran Peserta', '', r => !e.Tutup ? (batasDaftar(e) ? 'Masih dibuka' : '—') : r.Akses !== 'Disetujui' ? '—' : r.BukaLagi === 'Ya' ? '🔓 Dibuka admin' : '🔒 Ditutup']], u,
       r => (r.Akses === 'Disetujui' ? (e.Tutup ? (r.BukaLagi === 'Ya' ? `<button class="s" onclick="setBuka('${r.ID}',false)">Tutup Lagi</button> ` : `<button class="s g" onclick="setBuka('${r.ID}',true)">Buka Pendaftaran</button> `) : '') + `<button class="s" onclick="setAk('${r.ID}','Ditolak')">Cabut Akses</button>`
-        : `<button class="s g" onclick="setAk('${r.ID}','Disetujui')">Beri Akses</button>` + (r.Akses === 'Menunggu' ? ` <button class="s" onclick="setAk('${r.ID}','Ditolak')">Tolak</button>` : '')))}</div>`;
+        : `<button class="s g" onclick="setAk('${r.ID}','Disetujui')">Beri Akses</button>` + (r.Akses === 'Menunggu' ? ` <button class="s" onclick="setAk('${r.ID}','Ditolak')">Tolak</button>` : '')))}</div>${rekapBayar(u, e)}`;
   },
   admin_detail() {
     const e = byId(D.events || [], EV), kat = (D.kategori || []).filter(k => k.EventID === EV);
@@ -2265,7 +2309,7 @@ const V = {
     <button class="s g" style="margin-top:4px" onclick="exp('pdf')">⬇ Download PDF</button></div>
     <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;margin-bottom:10px"><b>Unggah Peserta (tanpa akun user)</b>
     <p style="margin:4px 0"><small>Satu baris untuk satu atlet di satu kelas. Tanggal lahir dan perguruan boleh kosong (tanggal lahir diisi otomatis 31 Desember sesuai kelompok umur). Nama, kelas, kontingen, dan perguruan tampil di halaman publik.</small></p>
-    <button class="s g" onclick="tplPeserta()">⬇ Template Excel</button> <button class="s g" onclick="$('impp').click()">📥 Unggah Excel</button><input id="impp" type="file" accept=".xlsx,.xls" style="display:none" onchange="impPeserta(this)"></div>
+    <button class="s g" onclick="tplPeserta()">⬇ Template Excel</button> <button class="s g" onclick="$('impp').click()">📥 Unggah Excel</button><button class="s" onclick="periksaData()">🔍 Periksa Data</button> <input id="impp" type="file" accept=".xlsx,.xls" style="display:none" onchange="impPeserta(this)"></div>
     ${pTbl(p, r => `<button class="s" onclick="tanya('Hapus peserta ini?').then(y=>y&&act('delPesertaAdmin',{id:'${r.ID}'},'Dihapus'))">Hapus</button>`, true)}</div>`;
   },
   async admin_pkelas() {
