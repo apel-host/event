@@ -896,7 +896,7 @@ function terbilang(n) {
   const a = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
   const t = x => x < 12 ? a[x] : x < 20 ? t(x - 10) + ' belas' : x < 100 ? t(Math.floor(x / 10)) + ' puluh ' + t(x % 10) : x < 200 ? 'seratus ' + t(x - 100)
     : x < 1000 ? t(Math.floor(x / 100)) + ' ratus ' + t(x % 100) : x < 2000 ? 'seribu ' + t(x - 1000) : x < 1e6 ? t(Math.floor(x / 1000)) + ' ribu ' + t(x % 1000) : t(Math.floor(x / 1e6)) + ' juta ' + t(x % 1e6);
-  return t(n).replace(/\s+/g, ' ').trim() + ' rupiah';
+  return (t(n).replace(/\s+/g, ' ').trim() + ' rupiah').replace(/\b[a-z]/g, h => h.toUpperCase());
 }
 async function kuitansi(id) {
   try {
@@ -904,6 +904,7 @@ async function kuitansi(id) {
     const r = BYR.find(x => x.ID === id), e = byId(D.events || [], EV), biaya = Number(e.BiayaKontingen) || 0;
     const pdf = await PDFLib.PDFDocument.create(), hal = pdf.addPage([595.28, 419.53]);
     const f = await pdf.embedFont(PDFLib.StandardFonts.Helvetica), tb = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
+    const miring = await pdf.embedFont(PDFLib.StandardFonts.HelveticaOblique);
     const tulis = (t, x, y, u, font) => {
       const v = String(t).replace(/[^\x20-\x7E\xA0-\xFF]/g, ''), ff = font || f;
       hal.drawText(v, { x, y, font: ff, size: Math.min(u || 11, (u || 11) * (560 - x) / ff.widthOfTextAtSize(v, u || 11)) });
@@ -911,9 +912,12 @@ async function kuitansi(id) {
     tulis('KUITANSI', 40, 372, 20, tb); tulis(e.Nama, 40, 352, 12);
     tulis('No: ' + String(id).slice(-6).toUpperCase() + '/' + String(EV).slice(-4).toUpperCase(), 420, 372);
     [['Diterima dari', r.Nama], ['Kontingen', r.Kontingen], ['Jumlah', rp(biaya)], ['Terbilang', terbilang(biaya)], ['Untuk pembayaran', 'Biaya kontingen']]
-      .forEach((b, i) => { tulis(b[0], 40, 305 - i * 26); tulis(': ' + b[1], 160, 305 - i * 26, 11, i === 2 ? tb : f); });
+      .forEach((b, i) => { tulis(b[0], 40, 305 - i * 26); tulis(': ' + b[1], 160, 305 - i * 26, 11, i === 2 ? tb : i === 3 ? miring : f); });
     tulis('Dicetak: ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 380, 150);
-    tulis('Ketua Panitia,', 380, 132); tulis(e.KetuaPanitia || '(..............................)', 380, 60, 11, tb);
+    const ketua = e.KetuaPanitia || '(..............................)';
+    const tanda = [{ nama: r.Kontingen, isi: 'Kuitansi ' + String(id).slice(-6).toUpperCase() + ' · ' + rp(biaya) + ' · Ketua Panitia: ' + ketua, acara: e.Nama }];
+    await pasangKodeQr(tanda);
+    tulis('Ketua Panitia,', 380, 132); gambarQr(hal, tanda[0].qr, 385, 60, 62, ''); tulis(ketua, 380, 38, 11, tb);
     lihatPdf({ b64: await pdf.saveAsBase64(), name: 'kuitansi_' + String(r.Kontingen).replace(/[^\w-]+/g, '_') + '.pdf', mime: 'application/pdf' }, 'Kuitansi');
   } catch (err) { console.error(err); toast('Kuitansi gagal dibuat: ' + err.message, 1); }
 }
@@ -1673,13 +1677,13 @@ async function pasangKodeQr(daftar) {
   const token = await api('signPiagam', { list: daftar.map(d => ({ nama: d.nama, isi: d.isi, acara: d.acara || acara })) });
   daftar.forEach((d, i) => d.qr = URL_CEK + '?cek=' + token[i]);
 }
-function gambarQr(hal, teks) {
+function gambarQr(hal, teks, x0 = 36, y0 = 40, sisi = 84, ket = 'Scan untuk verifikasi') {
   const q = window.qrcode(0, 'M'); q.addData(teks); q.make();
-  const n = q.getModuleCount(), sisi = 84, m = sisi / n, x0 = 36, y0 = 40;
+  const n = q.getModuleCount(), m = sisi / n;
   hal.drawRectangle({ x: x0 - 5, y: y0 - 5, width: sisi + 10, height: sisi + 10, color: PDFLib.rgb(1, 1, 1) });
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++)
     if (q.isDark(r, k)) hal.drawRectangle({ x: x0 + k * m, y: y0 + sisi - (r + 1) * m, width: m, height: m, color: PDFLib.rgb(0, 0, 0) });
-  hal.drawText('Scan untuk verifikasi', { x: x0, y: y0 - 16, size: 8 });
+  if (ket) hal.drawText(ket, { x: x0, y: y0 - 16, size: 8 });
 }
 async function buatPiagam(daftar, jarakMm, latar, judul) {
   await loadPdfLib();
@@ -2685,9 +2689,9 @@ new MutationObserver(pgPindai).observe(document.body, { childList: true, subtree
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,10,25,.94);display:flex;align-items:center;justify-content:center;padding:16px';
   const isi = h => el.innerHTML = `<div style="background:#fff;color:#111;border-radius:16px;padding:24px;max-width:420px;width:100%;text-align:center">${h}<p><button class="g" onclick="location.href=location.pathname">Tutup</button></p></div>`;
-  document.body.appendChild(el); isi('<p>Memeriksa piagam…</p>');
+  document.body.appendChild(el); isi('<p>Memeriksa dokumen…</p>');
   try {
     const d = await api('cekPiagam', { t });
-    isi(`<h2 style="color:#15803d">✅ Piagam Asli</h2><h3>${esc(d.nama)}</h3><p>${esc(d.isi)}</p><p><b>${esc(d.acara)}</b></p>`);
+    isi(`<h2 style="color:#15803d">✅ ${String(d.isi).startsWith('Kuitansi') ? 'Kuitansi' : 'Piagam'} Asli</h2><h3>${esc(d.nama)}</h3><p>${esc(d.isi)}</p><p><b>${esc(d.acara)}</b></p>`);
   } catch (e) { isi(`<h2 style="color:#b91c1c">❌ Tidak Valid</h2><p>${esc(e.message)}</p>`); }
 })();
